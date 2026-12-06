@@ -50,13 +50,7 @@ import sys
 from io import BytesIO
 from pathlib import Path
 
-from pypdf import (
-    PageRange,
-    PasswordType,
-    PdfReader,
-    PdfWriter,
-    parse_filename_page_ranges,
-)
+from pypdf import PageRange, PasswordType, PdfReader, PdfWriter
 from rich.console import Console
 
 
@@ -130,13 +124,38 @@ def main(
     # Not closing the in_fs because this script exits now.
 
 
+def pair_filenames_with_page_ranges(
+    args: list[str],
+) -> list[tuple[str, PageRange]]:
+    """
+    Pair each page range with the filename that precedes it.
+
+    The first argument must be a filename. A filename that is not followed by
+    a page range stands for all pages of the file.
+    """
+    pairs: list[tuple[str, PageRange]] = []
+    filename = args[0]
+    has_page_range = False
+    for arg in args[1:]:
+        if PageRange.valid(arg):
+            pairs.append((filename, PageRange(arg)))
+            has_page_range = True
+        else:
+            if not has_page_range:
+                pairs.append((filename, PageRange(":")))
+            filename = arg
+            has_page_range = False
+    if not has_page_range:
+        pairs.append((filename, PageRange(":")))
+    return pairs
+
+
 def parse_filepaths_and_pagerange_args(
     console: Console, filename: Path, fn_pgrgs: list[str] | None
 ) -> list[tuple[Path, PageRange]]:
-    fn_pgrgs_l = list(fn_pgrgs) if fn_pgrgs else []
-    fn_pgrgs_l.insert(0, str(filename))
+    fn_pgrgs_l = [str(filename), *(fn_pgrgs or [])]
     filename_page_ranges, invalid_filepaths = [], []
-    for filepath, page_range in parse_filename_page_ranges(fn_pgrgs_l):  # type: ignore
+    for filepath, page_range in pair_filenames_with_page_ranges(fn_pgrgs_l):
         if Path(filepath).is_file():
             filename_page_ranges.append((Path(filepath), page_range))
         else:
