@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## Version 0.7.1, 2026-12-06
+
+### Bug Fixes (BUG)
+- Apply EXIF orientation in x2pdf (#313)
+- rm removes every page range given for one file (#315)
+- Keep form fields and bookmarks in compress and rotate (#316)
+
+### Maintenance (MAINT)
+- Lock file maintenance (#314)
+- Update softprops/action-gh-release digest to 88b7839 (#317)
+- Update crate-ci/typos action to v1.53.0 (#318)
+- Update dependency filelock to v4.3.0 [SECURITY] (#319)
+- Support pypdf 7.2.0 (#320)
+
+[Full Changelog](https://github.com/py-pdf/pdfly/compare/0.7.0...0.7.1)
+
 ## Version 0.7.0, 2026-11-15
 
 ### New Features (ENH)
