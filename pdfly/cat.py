@@ -74,9 +74,7 @@ def main(
     writer = PdfWriter()
     in_fs = {}
     try:
-        for filepath, page_range in filename_page_ranges:
-            if verbose:
-                print(filepath, page_range, file=sys.stderr)
+        for filepath, page_ranges in filename_page_ranges:
             if filepath not in in_fs:
                 in_fs[filepath] = open(filepath, "rb")
 
@@ -90,27 +88,36 @@ def main(
                 )
                 sys.exit(1)
             num_pages = len(reader.pages)
-            start, end, _step = page_range.indices(num_pages)
-            if (
-                start < 0
-                or end < 0
-                or start >= num_pages
-                or end > num_pages
-                or start > end
-            ):
-                print(
-                    f"WARNING: Page range {page_range} is out of bounds",
-                    file=sys.stderr,
+            selected_page_nums: list[int] = []
+            for page_range in page_ranges:
+                if verbose:
+                    print(filepath, page_range, file=sys.stderr)
+                start, end, _step = page_range.indices(num_pages)
+                if (
+                    start < 0
+                    or end < 0
+                    or start >= num_pages
+                    or end > num_pages
+                    or start > end
+                ):
+                    print(
+                        f"WARNING: Page range {page_range} is out of bounds",
+                        file=sys.stderr,
+                    )
+                selected_page_nums.extend(
+                    range(*page_range.indices(num_pages))
                 )
             if inverted_page_selection:
-                all_page_nums = set(range(len(reader.pages)))
-                page_nums = set(range(*page_range.indices(len(reader.pages))))
-                inverted_page_nums = all_page_nums - page_nums
-                for page_num in inverted_page_nums:
-                    writer.add_page(reader.pages[page_num])
-            else:
-                for page_num in range(*page_range.indices(len(reader.pages))):
-                    writer.add_page(reader.pages[page_num])
+                # All ranges of one file argument are removed from a single
+                # copy of the file
+                removed = set(selected_page_nums)
+                selected_page_nums = [
+                    page_num
+                    for page_num in range(num_pages)
+                    if page_num not in removed
+                ]
+            for page_num in selected_page_nums:
+                writer.add_page(reader.pages[page_num])
         writer.write(output_fh)
         if isinstance(output_fh, BytesIO):
             sys.stdout.flush()
@@ -124,42 +131,38 @@ def main(
     # Not closing the in_fs because this script exits now.
 
 
-def pair_filenames_with_page_ranges(
+def group_page_ranges_by_file(
     args: list[str],
-) -> list[tuple[str, PageRange]]:
+) -> list[tuple[str, list[PageRange]]]:
     """
-    Pair each page range with the filename that precedes it.
+    Group the page ranges with the filename that precedes them.
 
     The first argument must be a filename. A filename that is not followed by
-    a page range stands for all pages of the file.
+    a page range stands for all pages of the file. A file that is named twice
+    forms two groups.
     """
-    pairs: list[tuple[str, PageRange]] = []
-    filename = args[0]
-    has_page_range = False
-    for arg in args[1:]:
-        if PageRange.valid(arg):
-            pairs.append((filename, PageRange(arg)))
-            has_page_range = True
+    groups: list[tuple[str, list[PageRange]]] = []
+    for arg in args:
+        if groups and PageRange.valid(arg):
+            groups[-1][1].append(PageRange(arg))
         else:
-            if not has_page_range:
-                pairs.append((filename, PageRange(":")))
-            filename = arg
-            has_page_range = False
-    if not has_page_range:
-        pairs.append((filename, PageRange(":")))
-    return pairs
+            groups.append((arg, []))
+    return [
+        (filename, page_ranges or [PageRange(":")])
+        for filename, page_ranges in groups
+    ]
 
 
 def parse_filepaths_and_pagerange_args(
     console: Console, filename: Path, fn_pgrgs: list[str] | None
-) -> list[tuple[Path, PageRange]]:
+) -> list[tuple[Path, list[PageRange]]]:
     fn_pgrgs_l = [str(filename), *(fn_pgrgs or [])]
     filename_page_ranges, invalid_filepaths = [], []
-    for filepath, page_range in pair_filenames_with_page_ranges(fn_pgrgs_l):
+    for filepath, page_ranges in group_page_ranges_by_file(fn_pgrgs_l):
         if Path(filepath).is_file():
-            filename_page_ranges.append((Path(filepath), page_range))
+            filename_page_ranges.append((Path(filepath), page_ranges))
         else:
-            invalid_filepaths.append(str(filepath))
+            invalid_filepaths.append(filepath)
     if invalid_filepaths:
         console.print(
             f"[red]Error: invalid file path or page range provided: {' '.join(invalid_filepaths)}"
