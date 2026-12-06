@@ -3,7 +3,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pypdf import PdfReader
+from pypdf import PageRange, PdfReader
+
+from pdfly.cat import pair_filenames_with_page_ranges
 
 from .conftest import RESOURCES_ROOT, run_cli
 
@@ -339,3 +341,42 @@ def test_cat_invalid_pdf(tmp_path: Path) -> None:
 
     with pytest.raises(RuntimeError, match="Error while reading"):
         run_cli(["cat", str(not_a_pdf), "--output", str(tmp_path / "out.pdf")])
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        pytest.param(["a.pdf"], [("a.pdf", ":")], id="single-file"),
+        pytest.param(
+            ["a.pdf", "b.pdf"],
+            [("a.pdf", ":"), ("b.pdf", ":")],
+            id="two-files",
+        ),
+        pytest.param(
+            ["a.pdf", "0:3", "b.pdf"],
+            [("a.pdf", "0:3"), ("b.pdf", ":")],
+            id="range-then-file",
+        ),
+        pytest.param(
+            ["a.pdf", "b.pdf", "-1"],
+            [("a.pdf", ":"), ("b.pdf", "-1")],
+            id="file-then-negative-range",
+        ),
+        pytest.param(
+            ["a.pdf", ":6", "7:", "b.pdf", "::-1"],
+            [("a.pdf", ":6"), ("a.pdf", "7:"), ("b.pdf", "::-1")],
+            id="several-ranges-per-file",
+        ),
+    ],
+)
+def test_pair_filenames_with_page_ranges(
+    args: list[str], expected: list[tuple[str, str]]
+) -> None:
+    """
+    Each page range of cat applies to the file named before it.
+
+    A file without a page range stands for all of its pages.
+    """
+    pairs = pair_filenames_with_page_ranges(args)
+
+    assert pairs == [(fn, PageRange(rng)) for fn, rng in expected]
