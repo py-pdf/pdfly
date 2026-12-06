@@ -1,10 +1,13 @@
 """Utilities and fixtures that are available automatically for all tests."""
 
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
 from fpdf import FPDF
+from pypdf import PdfReader
+from pypdf.generic import Destination
 
 from pdfly.cli import entry_point
 
@@ -25,6 +28,48 @@ def plain(text: str) -> str:
     the text, e.g. "--output", with escape codes.
     """
     return " ".join(BOX_DRAWING.sub(" ", ANSI_ESCAPE.sub("", text)).split())
+
+
+# Sample files with document parts outside the pages, which commands that
+# change the pages must keep
+DOCUMENT_PARTS_SAMPLES = [
+    pytest.param(
+        PROJECT_ROOT
+        / "sample-files/012-libreoffice-form/libreoffice-form.pdf",
+        id="form-fields",
+    ),
+    pytest.param(
+        PROJECT_ROOT
+        / "sample-files/014-outlines/mistitled_outlines_example.pdf",
+        id="outline",
+    ),
+    pytest.param(
+        PROJECT_ROOT / "sample-files/025-attachment/with-attachment.pdf",
+        id="attachment",
+    ),
+]
+
+
+def get_outline_titles(outline: Sequence[object]) -> list[str | None]:
+    titles: list[str | None] = []
+    for item in outline:
+        if isinstance(item, Destination):
+            titles.append(item.title)
+        elif isinstance(item, list):
+            titles.extend(get_outline_titles(item))
+    return titles
+
+
+def get_document_parts(
+    path: Path,
+) -> tuple[list[str], list[str | None], list[str]]:
+    """Return the form field names, outline titles and attachment names."""
+    reader = PdfReader(path)
+    return (
+        sorted(reader.get_fields() or {}),
+        get_outline_titles(reader.outline),
+        sorted(reader.attachments),
+    )
 
 
 def run_cli(args: list[str]) -> int | str | None:

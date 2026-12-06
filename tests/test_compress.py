@@ -9,6 +9,8 @@ from typer.testing import CliRunner
 
 from pdfly.cli import entry_point
 
+from .conftest import DOCUMENT_PARTS_SAMPLES, get_document_parts
+
 runner = CliRunner()
 
 
@@ -250,3 +252,25 @@ def test_compress_pdf_without_metadata(tmp_path: Path) -> None:
     reader = PdfReader(output_pdf)
     assert len(reader.pages) == 1
     assert "Some text to compress." in reader.pages[0].extract_text()
+
+
+@pytest.mark.parametrize("input_pdf", DOCUMENT_PARTS_SAMPLES)
+def test_compress_keeps_document_parts(
+    input_pdf: Path, tmp_path: Path
+) -> None:
+    """
+    Compress keeps form fields, bookmarks and attachments.
+
+    compress only changes the pages. The rest of the document catalog, such
+    as /AcroForm, /Outlines and the embedded files in /Names, must be kept.
+    """
+    output_pdf = tmp_path / "out.pdf"
+    expected = get_document_parts(input_pdf)
+    assert any(expected), "the sample has no form, outline or attachment"
+
+    result = runner.invoke(
+        entry_point, ["compress", str(input_pdf), str(output_pdf)]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert get_document_parts(output_pdf) == expected
