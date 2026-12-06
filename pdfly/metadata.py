@@ -3,12 +3,16 @@
 import stat
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 from pydantic import BaseModel, field_serializer
 from pypdf import PdfReader
 from pypdf.constants import UserAccessPermissions
 
 from ._utils import OutputOptions
+
+if TYPE_CHECKING:
+    from pypdf.generic import DictionaryObject
 
 # The permissions of the standard security handler: name, flag of the /P
 # entry and the minimum revision which defines the flag.
@@ -58,6 +62,26 @@ class EncryptionData(BaseModel):
     permissions: dict[str, bool]
 
 
+def get_encryption_data(reader: PdfReader) -> EncryptionData:
+    """
+    Read the encryption dictionary of an encrypted PDF.
+
+    The encryption dictionary itself is not encrypted, so it can be read
+    without the password.
+    """
+    # PdfReader already checked the types of these entries
+    encrypt = cast("DictionaryObject", reader.trailer["/Encrypt"].get_object())
+    revision = cast("int", encrypt["/R"])
+    # /P is a signed 32-bit integer, which some producers write as negative
+    p_value = cast("int", encrypt["/P"]) & 0xFFFFFFFF
+    return EncryptionData(
+        # /V is optional and defaults to 0
+        v_value=cast("int", encrypt.get("/V", 0)),
+        revision=revision,
+        permissions=decode_permissions(p_value, revision),
+    )
+
+
 class MetaInfo(BaseModel):
     encryption: EncryptionData | None = None
     pdf_file_version: str
@@ -96,19 +120,7 @@ def main(pdf: Path, output: OutputOptions) -> None:
     if reader.is_encrypted:
         pdf_stat = pdf.stat()
         meta = MetaInfo(
-            encryption=(
-                EncryptionData(
-                    v_value=reader._encryption.V,
-                    revision=reader._encryption.R,
-                    # The /P entry is not encrypted, so it can be read
-                    # without the password
-                    permissions=decode_permissions(
-                        reader._encryption.P, reader._encryption.R
-                    ),
-                )
-                if reader._encryption
-                else None
-            ),
+            encryption=get_encryption_data(reader),
             pdf_file_version=reader.pdf_header,
             # OS Info
             file_permissions=f"{stat.filemode(pdf_stat.st_mode)}",
