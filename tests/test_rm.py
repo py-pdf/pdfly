@@ -78,6 +78,17 @@ def test_rm_several_ranges_of_one_file(
     assert pages == expected_pages
 
 
+def test_rm_output_is_input(tmp_path: Path) -> None:
+    """Rm can write back to the file it reads, as its help describes."""
+    pdf = tmp_path / "doc.pdf"
+    pdf.write_bytes((RESOURCES_ROOT / "input8.pdf").read_bytes())
+
+    exit_code = run_cli(["rm", "-o", str(pdf), str(pdf), "--", "-1"])
+
+    assert exit_code == 0
+    assert len(PdfReader(pdf).pages) == 7
+
+
 @pytest.mark.parametrize(
     "page_range",
     ["a", "-", "1-", "1-1-1", "1:1:1:1"],
