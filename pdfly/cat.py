@@ -116,8 +116,9 @@ def main(
                     for page_num in range(num_pages)
                     if page_num not in removed
                 ]
-            for page_num in selected_page_nums:
-                writer.add_page(reader.pages[page_num])
+            # append, unlike add_page, also brings the form fields and
+            # bookmarks of the selected pages
+            writer.append(reader, pages=selected_page_nums)
         writer.write(output_fh)
         if isinstance(output_fh, BytesIO):
             sys.stdout.flush()
