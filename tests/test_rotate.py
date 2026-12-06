@@ -5,7 +5,12 @@ import pytest
 from pypdf import PdfReader
 from pypdf.errors import PdfStreamError
 
-from .conftest import RESOURCES_ROOT, run_cli
+from .conftest import (
+    DOCUMENT_PARTS_SAMPLES,
+    RESOURCES_ROOT,
+    get_document_parts,
+    run_cli,
+)
 
 
 def test_rotate_fewer_args(
@@ -148,20 +153,21 @@ def test_rotate_invalid_pdf(
     assert not (tmp_path / "out.pdf").exists()
 
 
-def test_rotate_keeps_outline_and_form(tmp_path: Path) -> None:
-    from .test_compress import make_pdf_with_outline_and_form
+@pytest.mark.parametrize("input_pdf", DOCUMENT_PARTS_SAMPLES)
+def test_rotate_keeps_document_parts(input_pdf: Path, tmp_path: Path) -> None:
+    """
+    Rotate keeps form fields, bookmarks and attachments.
 
-    in_fname = tmp_path / "in.pdf"
-    out_fname = tmp_path / "out.pdf"
-    make_pdf_with_outline_and_form(in_fname)
+    rotate only changes the pages. The rest of the document catalog, such
+    as /AcroForm, /Outlines and the embedded files in /Names, must be kept.
+    """
+    output_pdf = tmp_path / "out.pdf"
+    expected = get_document_parts(input_pdf)
+    assert any(expected), "the sample has no form, outline or attachment"
 
-    exit_code = run_cli(["rotate", str(in_fname), "90", "-o", str(out_fname)])
+    exit_code = run_cli(
+        ["rotate", str(input_pdf), "90", "-o", str(output_pdf)]
+    )
 
     assert exit_code == 0
-    reader = PdfReader(out_fname)
-    assert [page.rotation for page in reader.pages] == [90, 90]
-    assert [item.title for item in reader.outline] == [
-        "Chapter 1",
-        "Chapter 2",
-    ]
-    assert "/AcroForm" in reader.root_object
+    assert get_document_parts(output_pdf) == expected
