@@ -105,6 +105,20 @@ Just combine two PDF files so that the pages come right after each other:
 pdfly cat input1.pdf input2.pdf -o out.pdf
 ```
 
+### Apply a page range to multiple files
+
+A page range applies only to the filename immediately before it. Repeat the
+range after every file to select the same pages from each input:
+
+```
+pdfly cat -o output.pdf 1.pdf 0:1 2.pdf 0:1 3.pdf 0:1
+```
+
+If the shell expands a wildcard such as `*.pdf`, a single trailing `0:1`
+applies only to the last expanded filename. Put `0:1` after each filename when
+the first page of every matching PDF is wanted. A file without a following
+range contributes all of its pages.
+
 ### Write the result to standard output
 
 Without `-o`, the PDF is written to standard output, so it can be redirected
