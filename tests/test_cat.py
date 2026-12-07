@@ -7,7 +7,12 @@ from pypdf import PageRange, PdfReader
 
 from pdfly.cat import group_page_ranges_by_file
 
-from .conftest import RESOURCES_ROOT, run_cli
+from .conftest import (
+    DOCUMENT_PARTS_SAMPLES,
+    RESOURCES_ROOT,
+    get_document_parts,
+    run_cli,
+)
 
 
 def extract_embedded_images(pdf_filepath: Path) -> list[Any]:
@@ -333,6 +338,20 @@ def test_cat_verbose(
     # written to stdout:
     assert f"{RESOURCES_ROOT / 'input8.pdf'} 1:3" in captured.err
     assert len(PdfReader(tmp_path / "out.pdf").pages) == 2
+
+
+@pytest.mark.parametrize("input_pdf", DOCUMENT_PARTS_SAMPLES[:2])
+def test_cat_keeps_form_fields_and_outline(
+    input_pdf: Path, tmp_path: Path
+) -> None:
+    output_pdf = tmp_path / "out.pdf"
+
+    exit_code = run_cli(["cat", "-o", str(output_pdf), str(input_pdf)])
+
+    assert exit_code == 0
+    assert (
+        get_document_parts(output_pdf)[:2] == get_document_parts(input_pdf)[:2]
+    )
 
 
 def test_cat_invalid_pdf(tmp_path: Path) -> None:
