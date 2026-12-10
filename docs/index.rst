@@ -67,6 +67,7 @@ Usage
     │ check-sign               Verifies the signature of a signed PDF.             │
     │ compress                 Compress a PDF.                                     │
     │ extract-annotated-pages  Extract only the annotated pages from a PDF.        │
+    │ extract-annotations      Extract the annotations of a PDF document as JSON.  │
     │ extract-images           Extract images from PDF without resampling or       │
     │                          altering.                                           │
     │ extract-links            Extract all links from a PDF document.              │
@@ -133,6 +134,7 @@ GitHub ⭐️
    user/subcommand-compress
    user/subcommand-decrypt
    user/subcommand-extract-annotated-pages
+   user/subcommand-extract-annotations
    user/subcommand-extract-images
    user/subcommand-extract-links
    user/subcommand-extract-text
