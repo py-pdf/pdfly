@@ -46,6 +46,33 @@ def test_pagemeta_text_with_close_format(
     assert "close to format: A4" in captured.out
 
 
+@pytest.mark.parametrize(
+    ("width", "height", "label"),
+    [
+        (792, 612, "(Letter)"),
+        (842, 595, "(close to format: A4)"),
+    ],
+)
+def test_pagemeta_recognizes_landscape_paper(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    width: int,
+    height: int,
+    label: str,
+) -> None:
+    monkeypatch.setenv("COLUMNS", "120")
+    path = tmp_path / "landscape.pdf"
+    writer = PdfWriter()
+    writer.add_blank_page(width, height)
+    writer.write(path)
+    assert run_cli(["pagemeta", str(path), "0"]) == 0
+    output = capsys.readouterr()
+    assert not output.err
+    assert label in output.out
+    assert f"width={width:.2f} x height={height:.2f}" in output.out
+
+
 def test_pagemeta_text_with_annotations_and_rotation(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
