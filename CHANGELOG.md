@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## Unreleased
+
+### Bug Fixes (BUG)
+- Recognize standard landscape paper sizes in pagemeta.
+
 ## Version 0.7.1, 2026-12-06
 
 ### Bug Fixes (BUG)
