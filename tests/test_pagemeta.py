@@ -7,6 +7,8 @@ import pytest
 from fpdf import FPDF
 from pypdf import PdfWriter
 
+from pdfly.pagemeta import find_known_format
+
 from .conftest import RESOURCES_ROOT, run_cli
 
 
@@ -85,3 +87,17 @@ def test_pagemeta_text_with_unknown_format(
     # No annotations and no rotation: those rows are omitted
     assert "annotations" not in captured.out
     assert "rotation" not in captured.out
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "expected"),
+    [
+        (841.89, 595.28, "A4"),
+        (792, 612, "Letter"),
+        (842, 595, "close to format: A4"),
+    ],
+)
+def test_landscape_page_format(
+    width: float, height: float, expected: str
+) -> None:
+    assert find_known_format(width, height) == expected

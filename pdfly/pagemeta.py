@@ -84,6 +84,8 @@ def main(pdf: Path, page_index: int, output: OutputOptions) -> None:
 
 
 def find_known_format(width: float, height: float) -> str:
+    if width > height:
+        width, height = height, width
     known_format = KNOWN_PAGE_FORMATS.get((width, height))
     if known_format:
         return known_format
