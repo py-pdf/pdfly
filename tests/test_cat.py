@@ -9,6 +9,7 @@ from pdfly.cat import group_page_ranges_by_file
 
 from .conftest import (
     DOCUMENT_PARTS_SAMPLES,
+    PROJECT_ROOT,
     RESOURCES_ROOT,
     get_document_parts,
     run_cli,
@@ -352,6 +353,48 @@ def test_cat_keeps_form_fields_and_outline(
     assert (
         get_document_parts(output_pdf)[:2] == get_document_parts(input_pdf)[:2]
     )
+
+
+def get_bookmark_pages(path: Path) -> list[tuple[str, int | None]]:
+    reader = PdfReader(path)
+    bookmarks: list[tuple[str, int | None]] = []
+
+    def walk(outline: list[Any]) -> None:
+        for item in outline:
+            if isinstance(item, list):
+                walk(item)
+            else:
+                bookmarks.append(
+                    (item.title, reader.get_destination_page_number(item))
+                )
+
+    walk(reader.outline)
+    return bookmarks
+
+
+def test_rm_keeps_bookmarks_on_their_pages(tmp_path: Path) -> None:
+    input_pdf = (
+        PROJECT_ROOT
+        / "sample-files/014-outlines/mistitled_outlines_example.pdf"
+    )
+    output_pdf = tmp_path / "out.pdf"
+
+    exit_code = run_cli(["rm", "-o", str(output_pdf), str(input_pdf), "2"])
+
+    assert exit_code == 0
+    # Bookmarks after the removed page move back one page, and the ones on it
+    # lose their page
+    expected = [
+        (title, page if page < 2 else page - 1)
+        for title, page in get_bookmark_pages(input_pdf)
+        if page is not None and page != 2
+    ]
+    kept = [
+        (title, page)
+        for title, page in get_bookmark_pages(output_pdf)
+        if page is not None
+    ]
+    assert kept == expected
 
 
 def test_cat_invalid_pdf(tmp_path: Path) -> None:
