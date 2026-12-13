@@ -120,16 +120,17 @@ def main(
             for page_num in selected_page_nums:
                 writer.add_page(reader.pages[page_num])
         writer.write(output_fh)
-        if output:
-            Path(output).write_bytes(output_fh.getvalue())
-        else:
-            sys.stdout.flush()
-            sys.stdout.buffer.write(output_fh.getvalue())
-            sys.stdout.buffer.flush()
+        pdf_bytes = output_fh.getvalue()
     except Exception as error:
         raise RuntimeError(f"Error while reading {filename}") from error
     finally:
         output_fh.close()
+    if output:
+        Path(output).write_bytes(pdf_bytes)
+    else:
+        sys.stdout.flush()
+        sys.stdout.buffer.write(pdf_bytes)
+        sys.stdout.buffer.flush()
     # In 3.0, input files must stay open until output is written.
     # Not closing the in_fs because this script exits now.
 
