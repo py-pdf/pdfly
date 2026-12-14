@@ -3,10 +3,11 @@
 import re
 from collections.abc import Sequence
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fpdf import FPDF
-from pypdf import PdfReader
+from pypdf import PageObject, PdfReader
 from pypdf.generic import Destination
 
 from pdfly.cli import entry_point
@@ -70,6 +71,17 @@ def get_document_parts(
         get_outline_titles(reader.outline),
         sorted(reader.attachments),
     )
+
+
+def patch_images_without_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Make every page report one image whose data pypdf could not read.
+
+    Since pypdf 7.4.0, ImageFile.data is typed as bytes | None. pypdf does
+    not return None for any known PDF yet, so the image is simulated.
+    """
+    image = SimpleNamespace(name="Im0.png", data=None)
+    monkeypatch.setattr(PageObject, "images", property(lambda _page: [image]))
 
 
 def run_cli(args: list[str]) -> int | str | None:

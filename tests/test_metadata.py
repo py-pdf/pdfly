@@ -9,7 +9,13 @@ from fpdf import FPDF
 from pypdf import PdfWriter
 from pypdf.constants import UserAccessPermissions
 
-from .conftest import PROJECT_ROOT, RESOURCES_ROOT, plain, run_cli
+from .conftest import (
+    PROJECT_ROOT,
+    RESOURCES_ROOT,
+    patch_images_without_data,
+    plain,
+    run_cli,
+)
 
 ALL_PERMISSIONS = {
     "print": True,
@@ -305,3 +311,19 @@ def test_meta_text_permissions_not_encrypted(
     assert exit_code == 0, err
     assert "Encrypted no" in plain(out)
     assert "Permissions all (not encrypted)" in plain(out)
+
+
+def test_meta_counts_image_without_data_as_zero_bytes(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    An image whose data pypdf could not read is counted with 0 bytes.
+
+    pypdf 7.4.0 types ImageFile.data as bytes | None.
+    """
+    patch_images_without_data(monkeypatch)
+
+    exit_code, out, err = run_meta(RESOURCES_ROOT / "box.pdf", "json", capsys)
+
+    assert exit_code == 0, err
+    assert json.loads(out)["images"] == [0]

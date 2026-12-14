@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from .conftest import RESOURCES_ROOT, run_cli
+from .conftest import RESOURCES_ROOT, patch_images_without_data, run_cli
 
 
 def test_extract_images_jpg_png(
@@ -81,3 +81,27 @@ def test_extract_images_page_range(
     assert expected in captured.out
     if page_range == "8":
         assert all(p.name.startswith("0008-") for p in tmp_path.iterdir())
+
+
+def test_extract_images_skips_image_without_data(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """
+    An image whose data pypdf could not read is skipped with a message.
+
+    pypdf 7.4.0 types ImageFile.data as bytes | None.
+    """
+    patch_images_without_data(monkeypatch)
+
+    with chdir(tmp_path):
+        exit_code = run_cli(
+            ["extract-images", str(RESOURCES_ROOT / "box.pdf")]
+        )
+
+    captured = capsys.readouterr()
+    assert exit_code == 0, captured.err
+    assert "Skipped 0000-Im0.png" in captured.err
+    assert "No image found." in captured.out
+    assert list(tmp_path.iterdir()) == []
