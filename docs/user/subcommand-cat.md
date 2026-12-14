@@ -114,7 +114,7 @@ range after every file to select the same pages from each input:
 pdfly cat -o output.pdf 1.pdf 0:1 2.pdf 0:1 3.pdf 0:1
 ```
 
-If the shell expands a wildcard such as `*.pdf`, a single trailing `0:1`
+When `*.pdf` expands to several files, a single trailing `0:1`
 applies only to the last expanded filename. Put `0:1` after each filename when
 the first page of every matching PDF is wanted. A file without a following
 range contributes all of its pages.
