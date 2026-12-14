@@ -7,6 +7,8 @@ from subprocess import check_output, run
 import pytest
 from pypdf import PdfWriter
 from pypdf import __version__ as pypdf_version
+from pypdf.errors import FileNotDecryptedError
+from typer.core import TyperGroup
 
 from .conftest import run_cli
 
@@ -89,3 +91,27 @@ def test_password_protected_pdf_shows_hint_instead_of_traceback(
     assert "password protected" in result.stderr
     assert "pdfly decrypt" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def test_password_protected_pdf_hint_is_shown_for_a_wrapped_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def invoke(*_args: object) -> None:
+        raise RuntimeError("wrapped") from FileNotDecryptedError("locked")
+
+    monkeypatch.setattr(TyperGroup, "invoke", invoke)
+
+    assert run_cli(["version"]) == 1
+    assert "password protected" in capsys.readouterr().err
+
+
+def test_other_errors_are_not_swallowed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def invoke(*_args: object) -> None:
+        raise ValueError("unrelated") from KeyError("inner")
+
+    monkeypatch.setattr(TyperGroup, "invoke", invoke)
+
+    with pytest.raises(ValueError, match="unrelated"):
+        run_cli(["version"])
