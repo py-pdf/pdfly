@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## Unreleased
+
+### New Features (ENH)
+- Add `extract-annotations` command to export the annotations of a PDF as JSON (#37)
+
 ## Version 0.7.1, 2026-12-06
 
 ### Bug Fixes (BUG)
