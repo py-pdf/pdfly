@@ -68,8 +68,9 @@ def main(
     )
     # Without an output file, the PDF is written to standard output.
     # pypdf needs to seek in the stream it writes to, and stdout can be a pipe,
-    # so the PDF is first written to a buffer, then copied to stdout.
-    output_fh = open(output, "wb") if output else BytesIO()
+    # so the PDF is first written to a buffer, then copied out. The output file
+    # can also be one of the inputs, so it is only opened once all are read.
+    output_fh = BytesIO()
 
     writer = PdfWriter()
     in_fs = {}
@@ -119,14 +120,17 @@ def main(
             for page_num in selected_page_nums:
                 writer.add_page(reader.pages[page_num])
         writer.write(output_fh)
-        if isinstance(output_fh, BytesIO):
-            sys.stdout.flush()
-            sys.stdout.buffer.write(output_fh.getvalue())
-            sys.stdout.buffer.flush()
+        pdf_bytes = output_fh.getvalue()
     except Exception as error:
         raise RuntimeError(f"Error while reading {filename}") from error
     finally:
         output_fh.close()
+    if output:
+        Path(output).write_bytes(pdf_bytes)
+    else:
+        sys.stdout.flush()
+        sys.stdout.buffer.write(pdf_bytes)
+        sys.stdout.buffer.flush()
     # In 3.0, input files must stay open until output is written.
     # Not closing the in_fs because this script exits now.
 
