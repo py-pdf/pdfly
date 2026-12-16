@@ -45,6 +45,7 @@ from pypdf import (
     PdfReader,
     PdfWriter,
 )
+from pypdf.errors import FileNotDecryptedError
 from rich.console import Console
 
 
@@ -70,6 +71,8 @@ def main(
         with open(output, "wb") as output_fh:
             writer.write(output_fh)
 
+    except FileNotDecryptedError:
+        raise
     except Exception as error:
         console = Console()
         console.print(f"Error while rotating {filename}")
