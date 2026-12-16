@@ -51,6 +51,7 @@ from io import BytesIO
 from pathlib import Path
 
 from pypdf import PageRange, PasswordType, PdfReader, PdfWriter
+from pypdf.errors import FileNotDecryptedError
 from rich.console import Console
 
 
@@ -123,6 +124,8 @@ def main(
             sys.stdout.flush()
             sys.stdout.buffer.write(output_fh.getvalue())
             sys.stdout.buffer.flush()
+    except FileNotDecryptedError:
+        raise
     except Exception as error:
         raise RuntimeError(f"Error while reading {filename}") from error
     finally:

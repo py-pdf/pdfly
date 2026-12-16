@@ -25,6 +25,7 @@ from pypdf import (
     PdfReader,
     PdfWriter,
 )
+from pypdf.errors import FileNotDecryptedError
 from pypdf.generic import FloatObject, RectangleObject
 
 
@@ -91,6 +92,8 @@ def main(
         with open(output, "wb") as output_fh:
             writer.write(output_fh)
 
+    except FileNotDecryptedError:
+        raise
     except Exception as error:
         raise RuntimeError(f"Error while processing {filename}") from error
 

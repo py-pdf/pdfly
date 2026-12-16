@@ -4,10 +4,17 @@ Define how the CLI should behave.
 Subcommands are added here.
 """
 
+import functools
+import shlex
+import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, ParamSpec, TypeVar
 
 import typer
+import typer.models
+from pypdf import PdfReader
+from pypdf.errors import FileNotDecryptedError
 
 import pdfly._utils
 import pdfly.booklet
@@ -36,6 +43,70 @@ def version_callback(value: bool) -> None:
         typer.echo(f"pdfly {pdfly.__version__}")
         typer.echo(f"  using pypdf=={pypdf.__version__}")
         raise typer.Exit
+
+
+P = ParamSpec("P")
+R = TypeVar("R")
+
+
+def _is_encrypted_pdf(path: Path) -> bool:
+    with path.open("rb") as file_handle:
+        if b"%PDF-" not in file_handle.read(1024):
+            return False
+    try:
+        return PdfReader(path).is_encrypted
+    except Exception:
+        return False
+
+
+def _find_encrypted_pdf(params: dict[str, object]) -> Path | None:
+    candidates: list[Path] = []
+    for key, value in params.items():
+        if key in {"out", "output", "output_pdf", "output_dir", "file_out"}:
+            continue
+        if isinstance(value, Path):
+            candidates.append(value)
+        elif isinstance(value, list):
+            candidates.extend(
+                Path(item) for item in value if Path(item).is_file()
+            )
+    for path in candidates:
+        if _is_encrypted_pdf(path):
+            return path
+    return candidates[0] if candidates else None
+
+
+def _handle_encrypted_pdf(func: Callable[P, R]) -> Callable[P, R]:
+    @functools.wraps(func)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        try:
+            return func(*args, **kwargs)
+        except FileNotDecryptedError as error:
+            target = _find_encrypted_pdf(kwargs)
+            if target is None:
+                print(
+                    "Error: This PDF is password protected. "
+                    "Remove the password first with: "
+                    "pdfly decrypt --password <password> input.pdf output.pdf",
+                    file=sys.stderr,
+                )
+            else:
+                quoted_target = shlex.quote(str(target))
+                print(
+                    f"Error: {target.name} is password protected. "
+                    "Remove the password first with: "
+                    f"pdfly decrypt --password <password> "
+                    f"{quoted_target} output.pdf",
+                    file=sys.stderr,
+                )
+            raise typer.Exit(code=1) from error
+
+    return wrapper
+
+
+def _wrap_command(command_info: typer.models.CommandInfo) -> None:
+    if command_info.callback is not None:
+        command_info.callback = _handle_encrypted_pdf(command_info.callback)
 
 
 entry_point = typer.Typer(
@@ -494,3 +565,7 @@ def x2pdf(
     exit_code = pdfly.x2pdf.main(x, output)
     if exit_code:
         raise typer.Exit(code=exit_code)
+
+
+for _command_info in entry_point.registered_commands:
+    _wrap_command(_command_info)
