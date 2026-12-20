@@ -17,7 +17,7 @@ $ pdfly extract-annotations --help
 │ *    pdf      <file>  [required]                              │
 ╰───────────────────────────────────────────────────────────────╯
 ╭─ Options ─────────────────────────────────────────────────────╮
-│ --help      <bool>  Show this message and exit.               │
+│ --help        <bool>  Show this message and exit.             │
 ╰───────────────────────────────────────────────────────────────╯
 ```
 
