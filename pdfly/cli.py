@@ -16,6 +16,7 @@ import pdfly.check_sign
 import pdfly.compress
 import pdfly.decrypt
 import pdfly.extract_annotated_pages
+import pdfly.extract_annotations
 import pdfly.extract_images
 import pdfly.extract_links
 import pdfly.metadata
@@ -212,6 +213,22 @@ def extract_annotated_pages(
     ] = None,
 ) -> None:
     pdfly.extract_annotated_pages.main(input_pdf, output_pdf)
+
+
+@entry_point.command(
+    name="extract-annotations", help=pdfly.extract_annotations.__doc__
+)
+def extract_annotations(
+    pdf: Annotated[
+        Path,
+        typer.Argument(
+            dir_okay=False,
+            exists=True,
+            resolve_path=True,
+        ),
+    ],
+) -> None:
+    pdfly.extract_annotations.main(pdf)
 
 
 @entry_point.command(name="extract-images", help=pdfly.extract_images.__doc__)
