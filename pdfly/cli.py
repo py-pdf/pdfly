@@ -152,20 +152,36 @@ def check_sign(
         typer.Argument(dir_okay=False, exists=True, resolve_path=True),
     ],
     pem: Annotated[
-        Path,
+        Path | None,
         typer.Option(
-            ...,
             dir_okay=False,
             exists=True,
             resolve_path=True,
             help="PEM certificate file",
         ),
-    ],
+    ] = None,
+    p12: Annotated[
+        Path | None,
+        typer.Option(
+            dir_okay=False,
+            exists=True,
+            resolve_path=True,
+            help="PKCS12 certificate container",
+        ),
+    ] = None,
+    p12_password: Annotated[
+        str | None,
+        typer.Option(
+            "--p12-password",
+            "-p",
+            help="The password to use to decrypt the PKCS12 file.",
+        ),
+    ] = None,
     verbose: bool = typer.Option(
         False, help="Show signature verification details."
     ),
 ) -> None:
-    pdfly.check_sign.main(filename, pem, verbose)
+    pdfly.check_sign.main(filename, pem, p12, p12_password, verbose)
 
 
 @entry_point.command(name="compress", help=pdfly.compress.__doc__)
