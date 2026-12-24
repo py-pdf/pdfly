@@ -79,6 +79,58 @@ def test_rm_several_ranges_of_one_file(
 
 
 @pytest.mark.parametrize(
+    ("args", "expected_pages"),
+    [
+        pytest.param(
+            ["rm", "-o", "doc.pdf", "doc.pdf", "--", "-1"], 7, id="rm"
+        ),
+        pytest.param(
+            ["cat", "-o", "doc.pdf", "doc.pdf", "doc.pdf"], 16, id="cat"
+        ),
+    ],
+)
+def test_output_is_input(
+    tmp_path: Path, args: list[str], expected_pages: int
+) -> None:
+    """Rm and cat can write back to a file they read, as rm's help describes."""
+    pdf = tmp_path / "doc.pdf"
+    pdf.write_bytes((RESOURCES_ROOT / "input8.pdf").read_bytes())
+
+    with chdir(tmp_path):
+        exit_code = run_cli(args)
+
+    assert exit_code == 0
+    assert len(PdfReader(pdf).pages) == expected_pages
+
+
+def test_failing_input_leaves_output_unchanged(tmp_path: Path) -> None:
+    out = tmp_path / "out.pdf"
+    out.write_bytes(b"old")
+    not_a_pdf = tmp_path / "not-a-pdf.pdf"
+    not_a_pdf.write_text("This is not a PDF")
+
+    with pytest.raises(RuntimeError, match="Error while reading"):
+        run_cli(
+            [
+                "cat",
+                "-o",
+                str(out),
+                str(RESOURCES_ROOT / "input8.pdf"),
+                str(not_a_pdf),
+            ]
+        )
+
+    assert out.read_bytes() == b"old"
+
+
+def test_unwritable_output_is_not_a_read_error(tmp_path: Path) -> None:
+    out = tmp_path / "missing-dir" / "out.pdf"
+
+    with pytest.raises(FileNotFoundError):
+        run_cli(["cat", "-o", str(out), str(RESOURCES_ROOT / "input8.pdf")])
+
+
+@pytest.mark.parametrize(
     "page_range",
     ["a", "-", "1-", "1-1-1", "1:1:1:1"],
 )
