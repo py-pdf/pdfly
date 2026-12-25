@@ -92,7 +92,11 @@ def main(
             for page_range in page_ranges:
                 if verbose:
                     print(filepath, page_range, file=sys.stderr)
-                start, end, _step = page_range.indices(num_pages)
+                start, end, step = page_range.indices(num_pages)
+                if step < 0:
+                    # Mirror a reverse range, so that the checks for a
+                    # forward range apply to it
+                    start, end = num_pages - 1 - start, num_pages - 1 - end
                 if (
                     start < 0
                     or end < 0
