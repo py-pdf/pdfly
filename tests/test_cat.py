@@ -134,6 +134,38 @@ def test_cat_subset_warn_on_missing_pages(
     assert "WARN" in captured.err
 
 
+@pytest.mark.parametrize(
+    ("page_range", "warns"),
+    [
+        ("::-1", False),
+        ("2::-1", False),
+        ("8:", True),
+        ("-9::-1", True),
+        ("0:2:-1", True),
+    ],
+)
+def test_cat_warn_on_out_of_bounds_ranges(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    page_range: str,
+    warns: bool,
+) -> None:
+    with chdir(tmp_path):
+        exit_code = run_cli(
+            [
+                "cat",
+                "--output",
+                "./out.pdf",
+                str(RESOURCES_ROOT / "input8.pdf"),
+                "--",
+                page_range,
+            ]
+        )
+    captured = capsys.readouterr()
+    assert exit_code == 0, captured
+    assert ("WARN" in captured.err) is warns
+
+
 def test_cat_subset_ensure_reduced_size(
     tmp_path: Path, two_pages_pdf_filepath: Path
 ) -> None:
