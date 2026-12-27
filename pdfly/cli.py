@@ -517,9 +517,7 @@ def update_offsets(
             resolve_path=True,
         ),
     ],
-    file_out: Annotated[
-        Path, typer.Option("-o", "--output")  # noqa
-    ] = None,  # type: ignore[assignment]
+    file_out: Annotated[Path | None, typer.Option("-o", "--output")] = None,
     encoding: str = typer.Option(
         "ISO-8859-1",
         help="Encoding used to read and write the files, e.g. UTF-8.",

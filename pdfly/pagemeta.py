@@ -42,7 +42,7 @@ def main(pdf: Path, page_index: int, output: OutputOptions) -> None:
     )
 
     if output == OutputOptions.json:
-        print(meta.json())
+        print(meta.model_dump_json())
     else:
         console = Console()
         table = Table(title=f"{pdf}, page index {page_index}")
