@@ -121,9 +121,7 @@ def main(
                     for page_num in range(num_pages)
                     if page_num not in removed
                 ]
-            # append, unlike add_page, also brings the form fields and
-            # bookmarks of the selected pages
-            writer.append(reader, pages=selected_page_nums)
+            append_pages(writer, reader, selected_page_nums)
         writer.write(output_fh)
         pdf_bytes = output_fh.getvalue()
     except Exception as error:
@@ -138,6 +136,29 @@ def main(
         sys.stdout.buffer.flush()
     # In 3.0, input files must stay open until output is written.
     # Not closing the in_fs because this script exits now.
+
+
+def append_pages(
+    writer: PdfWriter, reader: PdfReader, page_nums: list[int]
+) -> None:
+    """
+    Append the pages in the given order. Pages can be repeated.
+
+    If a page is repeated within a single call of PdfWriter.append(), only its
+    last copy keeps the links and form fields. So every page is appended once,
+    then the other copies are inserted at their positions.
+    """
+    offset = len(writer.pages)
+    # append, unlike add_page, also brings the form fields and bookmarks of
+    # the selected pages
+    writer.append(reader, pages=list(dict.fromkeys(page_nums)))
+    seen: set[int] = set()
+    for position, page_num in enumerate(page_nums, start=offset):
+        if page_num in seen:
+            writer.merge(
+                position, reader, pages=[page_num], import_outline=False
+            )
+        seen.add(page_num)
 
 
 def group_page_ranges_by_file(
