@@ -5,9 +5,11 @@ Subcommands are added here.
 """
 
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
+from pypdf.errors import FileNotDecryptedError
+from typer.core import TyperGroup
 
 import pdfly._utils
 import pdfly.booklet
@@ -38,7 +40,30 @@ def version_callback(value: bool) -> None:
         raise typer.Exit
 
 
+class PdflyGroup(TyperGroup):
+    """Show a hint instead of a traceback for password-protected PDFs."""
+
+    def invoke(self, ctx: Any) -> Any:  # noqa: ANN401
+        try:
+            return super().invoke(ctx)
+        except Exception as error:
+            cause: BaseException | None = error
+            while cause is not None:
+                if isinstance(cause, FileNotDecryptedError):
+                    typer.echo(
+                        "Error: the PDF is password protected. Remove the"
+                        " password first with:"
+                        " pdfly decrypt --password <password>"
+                        " input.pdf output.pdf",
+                        err=True,
+                    )
+                    raise typer.Exit(code=1) from error
+                cause = cause.__cause__
+            raise
+
+
 entry_point = typer.Typer(
+    cls=PdflyGroup,
     add_completion=False,
     help=(
         "pdfly is a pure-python cli application for manipulating PDF files."
