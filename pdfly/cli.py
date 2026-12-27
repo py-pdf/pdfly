@@ -303,31 +303,27 @@ def extract_text(
         typer.Option(
             "--output-pattern",
             "-o",
-            dir_okay=False,
-            writable=True,
-            help="""Naming pattern for output files. If none is entered, output is echoed.
-If it contains "[]" substrings, each page's text is output in a different file
-and the "[]" substrings in the filename are replaced by the page's index.
-If there are no "[]" substrings, the output is stored in one file.""",
+            help="Write the text to this file instead of printing it. "
+            'If the name contains "{}", every page gets its own file and '
+            '"{}" is replaced by the page index, e.g. 0000.',
         ),
     ] = None,
 ) -> None:
-    """Extract text from a PDF file.
-
-    Offers an option to store the whole output in a single file, or each page's text in a different file,
-    allowing custom naming patterns for the output files."""
+    """Extract text from a PDF file."""
     from pypdf import PdfReader
 
     reader = PdfReader(str(pdf))
-
     if not output_pattern:
         for page in reader.pages:
             typer.echo(page.extract_text())
+    elif "{}" in output_pattern:
+        for page_index, page in enumerate(reader.pages):
+            # Same page numbers as in the file names of extract-images
+            path = Path(output_pattern.replace("{}", f"{page_index:04d}"))
+            path.write_text(page.extract_text() + "\n", encoding="utf-8")
     else:
-        for page in reader.pages:
-            filename = output_pattern.replace("[]", str(page.page_number))
-            with open(filename, "a") as file:
-                file.write(page.extract_text() + "\n")
+        text = "".join(page.extract_text() + "\n" for page in reader.pages)
+        Path(output_pattern).write_text(text, encoding="utf-8")
 
 
 @entry_point.command(name="meta", help=pdfly.metadata.__doc__)
