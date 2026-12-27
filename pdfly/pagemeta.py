@@ -84,6 +84,8 @@ def main(pdf: Path, page_index: int, output: OutputOptions) -> None:
 
 
 def find_known_format(width: float, height: float) -> str:
+    # Paper format is independent of the orientation of the page box.
+    width, height = sorted((width, height))
     known_format = KNOWN_PAGE_FORMATS.get((width, height))
     if known_format:
         return known_format
