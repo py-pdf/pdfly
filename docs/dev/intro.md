@@ -19,6 +19,25 @@ To preview the HTML documentation, you can run this command:
 sphinx-autobuild docs docs/_build/html
 ```
 
+### Diagrams
+
+The diagrams in `docs/diagrams/` explain what a command does. Each one has an
+SVG source, which you can edit in [Inkscape](https://inkscape.org/) or a text
+editor, and a PNG, which the documentation shows. The PDF version of the
+documentation cannot show SVG files.
+
+After editing an SVG file, export the PNG at twice its size, e.g.:
+```
+rsvg-convert -z 2 -o docs/diagrams/2-up.png docs/diagrams/2-up.svg
+```
+
+`rsvg-convert` is part of librsvg (`apt install librsvg2-bin` or
+`brew install librsvg`). Show the PNG in the Markdown file of the command with a
+description of the diagram as alternative text:
+```
+![Diagram: what the command does](../diagrams/2-up.png)
+```
+
 ## Tools: git and pre-commit
 
 Git is a command line application for version control. If you don't know it,
@@ -86,9 +105,6 @@ finished within the PR and have a test for that feature.
 
 ## Releases
 
-To perform a new release, there is the checklist to follow:
-
-1. update `__version__` in `pdfly/_version.py` & `CHANGELOG.md` in order to specify the release date for the new version
-2. perform a `REL`-prefixed commit, _e.g;_ `REL: X.Y.0"`, then make & merge a PR for it.
-   The Github Actions pipeline should create a new `git` tag, and then publish a new version on Pypi: <https://pypi.org/project/pdfly/#history>
-3. edit the [GitHub release note](https://github.com/py-pdf/pdfly/releases), using the `CHANGELOG.md` content for the description
+Releases are automated via GitHub Actions and PyPI trusted publishing.
+See [Releases](release.md) for the process and for what to do if GitHub is not
+available.

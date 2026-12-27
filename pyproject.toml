@@ -1,6 +1,6 @@
 [build-system]
-requires = ["flit_core >=3.2,<4"]
-build-backend = "flit_core.buildapi"
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"
 
 [project]
 name = "pdfly"
@@ -14,7 +14,7 @@ maintainers = [
 ]
 description = "A pure-python CLI application to manipulate PDF files"
 readme = "README.md"
-dynamic = ["version"]
+version = "0.7.1"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
@@ -79,6 +79,7 @@ skip_covered = true
 [tool.mypy]
 plugins = ["pydantic.mypy"]
 ignore_missing_imports = true
+strict = true
 
 [tool.ruff]
 line-length = 79  # used by `ruff format`
@@ -150,6 +151,14 @@ max-line-length = 120
 
 [tool.ruff.lint.mccabe]
 max-complexity = 20  # Recommended: 10
+
+# Sphinx versions for older Pythons need a docutils version with known
+# vulnerabilities (CVE-2026-144963, CVE-2026-144966)
+[tool.uv.dependency-groups]
+docs = { requires-python = ">=3.13" }
+
+[tool.uv.build-backend]
+module-root = ""
 
 [tool.ruff.lint.per-file-ignores]
 "make_release.py" = ["T201", "S603", "S607"]

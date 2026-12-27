@@ -2,11 +2,13 @@
 
 Remove pages from PDF files.
 
+![Diagram: pdfly rm -o output.pdf input.pdf 1:3 removes the 2nd and 3rd page of a PDF with the pages 1 to 5. The output has the pages 1, 4 and 5.](../diagrams/rm.png)
+
 ## Usage
 
 ```
 $ pdfly rm --help
-Usage: pdfly rm [OPTIONS] FILENAME FN_PGRGS...
+ Usage: pdfly rm [OPTIONS] {filename} {fn_pgrgs}...
 
  Remove pages from PDF files.
 
@@ -38,40 +40,42 @@ Usage: pdfly rm [OPTIONS] FILENAME FN_PGRGS...
  Examples
      pdfly rm -o output.pdf document.pdf 2:5
 
-         Remove pages 2 to 4 from document.pdf, producing output.pdf.
+         Remove the 3rd through 5th pages of document.pdf, producing output.pdf.
 
-     pdfly rm document.pdf :-1
+     pdfly rm -o output.pdf document.pdf -- -1
 
-         Removes all pages except the last one from document.pdf, modifying the original file.
+         Remove the last page of document.pdf, producing output.pdf.
 
-     pdfly rm report.pdf :6 7:
+     pdfly rm -o output.pdf document.pdf :-1
 
-         Remove all pages except page seven from report.pdf,
-         producing a single-page report.pdf.
+         Save only the last page of document.pdf to output.pdf.
+
+     pdfly rm -o output.pdf report.pdf :6 7:
+
+         Save only the 7th page of report.pdf to output.pdf.
 
 ╭─ Arguments ─────────────────────────────────────────────────────────────────────────────────────────────╮
-│ *    filename      FILE         [default: None] [required]                                              │
-│ *    fn_pgrgs      FN_PGRGS...  filenames and/or page ranges [default: None] [required]                 │
+│ *    filename         <file>       [required]                                                           │
+│ *    fn_pgrgs...      <list[str]>  filenames and/or page ranges [required]                              │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ───────────────────────────────────────────────────────────────────────────────────────────────╮
-│ *  --output   -o                  PATH  [default: None] [required]                                      │
-│    --verbose      --no-verbose          show page ranges as they are being read [default: no-verbose]   │
-│    --help                               Show this message and exit.                                     │
+│ *  --output   -o                  <path>  [required]                                                    │
+│    --verbose      --no-verbose    <bool>  show page ranges as they are being read [default: no-verbose] │
+│    --help                         <bool>  Show this message and exit.                                   │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 ## Examples
 
-Remove the 5th page of `document.pdf`, modifying the original file.
+Remove the 5th page of `document.pdf`, producing `output.pdf`.
 
 ```
-pdfly rm document.pdf 4
-
+pdfly rm -o output.pdf document.pdf 4
 ```
 
-Remove the first and last page of `document.pdf`, producing `output.pdf`.
+Remove the first and last pages of `document.pdf` and save the remaining pages to `output.pdf`.
+Use `--` before the page numbers so the command treats `-1` as the last page.
 
 ```
-pdfly rm -o output.pdf document.pdf 1:-1
-
+pdfly rm -o output.pdf document.pdf -- 0 -1
 ```

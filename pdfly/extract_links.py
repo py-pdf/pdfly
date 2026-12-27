@@ -22,7 +22,7 @@ def main(pdf: Path, output_format: OutputOptions) -> None:
     reader = PdfReader(str(pdf))
     # Links sometimes appear with duplicates /Rect,
     # so we skip duplicates and only display the 1st occurrence per (page, URI)
-    links = {}
+    links: dict[tuple[int, str], UriLink] = {}
     for page_number, page in enumerate(reader.pages, start=1):
         if "/Annots" in page:
             page_annots: ArrayObject = page["/Annots"]  # type: ignore[assignment]
@@ -38,7 +38,7 @@ def main(pdf: Path, output_format: OutputOptions) -> None:
                         page=page_number,
                         rect=rect,
                     )
-                    links[link.copy(update={"rect": []}).json()] = link
+                    links.setdefault((link.page, link.uri), link)
 
     if output_format == OutputOptions.json:
         print("[")

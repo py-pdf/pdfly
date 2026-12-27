@@ -3,11 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from .conftest import RESOURCES_ROOT, run_cli
+from .conftest import RESOURCES_ROOT, patch_images_without_data, run_cli
 
 
 def test_extract_images_jpg_png(
-    capsys: pytest.CaptureFixture, tmp_path: Path
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     with chdir(tmp_path):
         run_cli(
@@ -22,7 +22,7 @@ def test_extract_images_jpg_png(
 
 
 def test_extract_images_monochrome(
-    capsys: pytest.CaptureFixture, tmp_path: Path
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     # There used to be a bug for this case: https://github.com/py-pdf/pypdf/issues/2176
     with chdir(tmp_path):
@@ -30,6 +30,25 @@ def test_extract_images_monochrome(
     captured = capsys.readouterr()
     assert not captured.err
     assert "Extracted 1 images" in captured.out
+
+
+def test_extract_images_custom_output_dir(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    output_dir = tmp_path / "new" / "images"
+    run_cli(
+        [
+            "extract-images",
+            str(RESOURCES_ROOT / "box.pdf"),
+            "--output-dir",
+            str(output_dir),
+        ]
+    )
+    captured = capsys.readouterr()
+    assert not captured.err
+    assert output_dir.is_dir()
+    assert "- " + str(output_dir) in captured.out
+    assert len(list(output_dir.iterdir())) == 1
 
 
 @pytest.mark.parametrize(
@@ -43,7 +62,7 @@ def test_extract_images_monochrome(
     ],
 )
 def test_extract_images_page_range(
-    capsys: pytest.CaptureFixture,
+    capsys: pytest.CaptureFixture[str],
     tmp_path: Path,
     page_range: str,
     expected: str,
@@ -62,3 +81,27 @@ def test_extract_images_page_range(
     assert expected in captured.out
     if page_range == "8":
         assert all(p.name.startswith("0008-") for p in tmp_path.iterdir())
+
+
+def test_extract_images_skips_image_without_data(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """
+    An image whose data pypdf could not read is skipped with a message.
+
+    pypdf 7.4.0 types ImageFile.data as bytes | None.
+    """
+    patch_images_without_data(monkeypatch)
+
+    with chdir(tmp_path):
+        exit_code = run_cli(
+            ["extract-images", str(RESOURCES_ROOT / "box.pdf")]
+        )
+
+    captured = capsys.readouterr()
+    assert exit_code == 0, captured.err
+    assert "Skipped 0000-Im0.png" in captured.err
+    assert "No image found." in captured.out
+    assert list(tmp_path.iterdir()) == []

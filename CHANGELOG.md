@@ -1,14 +1,153 @@
 # CHANGELOG
 
+## Version 0.7.1, 2026-12-06
+
+### Bug Fixes (BUG)
+- Apply EXIF orientation in x2pdf (#313)
+- rm removes every page range given for one file (#315)
+- Keep form fields and bookmarks in compress and rotate (#316)
+
+### Maintenance (MAINT)
+- Lock file maintenance (#314)
+- Update softprops/action-gh-release digest to 88b7839 (#317)
+- Update crate-ci/typos action to v1.53.0 (#318)
+- Update dependency filelock to v4.3.0 [SECURITY] (#319)
+- Support pypdf 7.2.0 (#320)
+
+[Full Changelog](https://github.com/py-pdf/pdfly/compare/0.7.0...0.7.1)
+
+## Version 0.7.0, 2026-11-15
+
+### New Features (ENH)
+- Show the permissions of encrypted PDFs in meta (#310, #311)
+- Add --output-dir option to extract-images (#300)
+
+### Bug Fixes (BUG)
+- Keep the order of the input pages in x2pdf (#307)
+
+### Documentation (DOC)
+- Check the help of all commands in the docs (#309)
+- Add diagrams for 2-up, booklet, cat, rm and rotate (#308)
+- Fix outdated CLI help in the docs and the Read the Docs build (#306)
+
+### Developer Experience (DEV)
+- Keep minimum Python in CI and widen uv_build range in Renovate (#303)
+- Rework release process and switch build backend to uv_build (#301)
+
+### Maintenance (MAINT)
+- Update softprops/action-gh-release digest to 8a0cd65 (#286)
+- Update dependency uv_build to >=0.13.8,<0.14 (#302)
+
+[Full Changelog](https://github.com/py-pdf/pdfly/compare/0.6.0...0.7.0)
+
+## Version 0.6.0, 2026-11-14
+
+### Deprecations (DEP)
+- Drop Python 3.10 (#293)
+
+### New Features (ENH)
+- New decrypt command (#298)
+- Allow to specify a page range in extract-images (#284)
+- New command extract-links (#271)
+- pagemeta now displays the name of a known page format that is close to the page dimensions (#222)
+- extract-images: Format output filenames with four digit page numbers to make output alphabetical (#197)
+
+### Bug Fixes (BUG)
+- Fix uncompress and meta, and require 100% test coverage (#294)
+- Write to stdout when `pdfly cat` has no `-o` option (#290)
+- Support pypdf 7 in booklet, up2 and sign (#291)
+- fix some edge case in extract-links (#272)
+- Fix #218 - 2up incorrectly handle documents with an odd number of pages (#219)
+
+### Documentation (DOC)
+- Fix typos in comments, docstrings and a local variable name (#277)
+- Added documentation & unit tests for: pdfly cat --password (#212)
+- Minor documentation improvement (#203)
+- Various minor edits (#188)
+
+### Developer Experience (DEV)
+- Run mypy in strict mode (#299)
+- Coverage measurement only on the latest ubuntu (#295)
+- Add ci-success step in github-ci workflow (#279)
+
+### Maintenance (MAINT)
+- Update crate-ci/typos action to v1.52.2 (#285)
+- Modernize repository tooling and CI (#281)
+- Update actions/setup-python action to v7.1.0 (#276)
+- Update softprops/action-gh-release digest to efb3536 (#274)
+- Update crate-ci/typos action to v1.51.1 (#273)
+- Update crate-ci/typos action to v1.49.0 (#270)
+- Update actions/checkout action to v7.0.1 (#267)
+- Update actions/setup-python action to v7 (#266)
+- Update softprops/action-gh-release digest to 3d0d988 (#265)
+- Update crate-ci/typos action to v1.48.0 (#264)
+- Update actions/cache action to v6.1.0 (#263)
+- Update actions/cache action to v6 (#261)
+- Update actions/setup-python action to v6.3.0 (#262)
+- Update softprops/action-gh-release digest to 718ea10 (#260)
+- Update actions/checkout action to v7 (#259)
+- Update crate-ci/typos action to v1.47.2 (#258)
+- Update actions/checkout action to v6.0.3 (#257)
+- Update crate-ci/typos action to v1.47.1 (#256)
+- Update crate-ci/typos action to v1.46.3 (#255)
+- Update crate-ci/typos action to v1.46.2 (#254)
+- Update crate-ci/typos action to v1.46.1 (#253)
+- Update crate-ci/typos action to v1.45.2 (#252)
+- Update actions/cache action to v5.0.5 (#250)
+- Update crate-ci/typos action to v1.45.1 (#251)
+- Update softprops/action-gh-release action to v3 (#249)
+- Update crate-ci/typos action to v1.45.0 (#246)
+- Update actions/cache action to v5.0.4 (#245)
+- Update dependencies (#244)
+- Update crate-ci/typos action to v1.44.0 (#242)
+- Update softprops/action-gh-release action to v2.6.1 (#243)
+- Update crate-ci/typos action to v1.43.5 (#240)
+- Update crate-ci/typos action to v1.43.4 (#239)
+- Update crate-ci/typos action to v1.43.3 (#238)
+- Update crate-ci/typos action to v1.43.2 (#237)
+- Update crate-ci/typos action to v1.43.1 (#236)
+- Update actions/cache action to v5.0.3 (#234)
+- Update crate-ci/typos action to v1.42.3 (#233)
+- Update crate-ci/typos action to v1.42.2 (#232)
+- Update actions/checkout action to v6.0.2 (#231)
+- Update actions/setup-python action to v6.2.0 (#230)
+- Update crate-ci/typos action to v1.42.1 (#228)
+- Update actions/cache action to v5.0.2 (#227)
+- Ensure Windows support - fix #224 (#225)
+- Update crate-ci/typos action to v1.42.0 (#223)
+- Update crate-ci/typos action to v1.41.0 (#221)
+- Update actions/cache action to v5.0.1 (#217)
+- Update actions/cache action to v5 (#216)
+- Update actions/checkout action to v6.0.1 (#214)
+- Update softprops/action-gh-release action to v2.5.0 (#211)
+- Update crate-ci/typos action to v1.40.0 (#210)
+- Update actions/setup-python action to v6.1.0 (#209)
+- Update actions/checkout action to v6 (#208)
+- Update actions/checkout action to v5.0.1 (#207)
+- Update crate-ci/typos action to v1.39.2 (#206)
+- Update crate-ci/typos action to v1.39.1 (#205)
+- Ensured support for Python 3.14 (#204)
+- Minor edits (#201)
+- Update softprops/action-gh-release action to v2.4.2 (#198)
+- Update crate-ci/typos action to v1.39.0 (#196)
+
+### Other
+- Docs: Add lkintact as a contributor for bug (#220)
+- Docs: Add georgthegreat as a contributor for code (#202)
+- Docs: Add georgthegreat as a contributor for ideas (#192)
+- Docs: minor improvements (#187)
+
+[Full Changelog](https://github.com/py-pdf/pdfly/compare/0.5.1...0.6.0)
+
 ## Version 0.6.0, not released yet
 
 ### Bug Fixes (BUG)
 - `2up` incorrectly handled documents with an odd number of pages - [issue #219](https://github.com/py-pdf/pdfly/issues/218)
 
 ### New Features (ENH)
+- New `decrypt` command, removing password protection from an encrypted PDF - [issue #275](https://github.com/py-pdf/pdfly/issues/275)
 - New `extract-links` command ([PR #271](https://github.com/py-pdf/pdfly/pull/271))
 - `pagemeta` now displays the name of a known page format that is close to the page dimensions
-- `extract-text` now has an option `--output-pattern` which allows either for the full output to be stored in a single file, or for each page's text to be stored in a different file whose name depends on the output pattern and the page index
 - `extract-images` now accepts an optional page range, to only extract images from specific pages - [issue #194](https://github.com/py-pdf/pdfly/issues/194)
 - ensured support for Python 3.15
 
@@ -18,8 +157,10 @@
 ### Maintenance (MAINT)
 - `check-sign` and `sign` now use endesive 3, which no longer depends on oscrypto
 
-### Testing (TST)
-- Added unit tests for `extract-text`
+
+### Developer Experience (DEV)
+- mypy now runs in strict mode
+
 
 ## Version 0.5.1, 2025-10-13
 
@@ -30,7 +171,6 @@
 ### Bug Fixes (BUG)
 - `requests` is now a dependency, to prevent a `ModuleNotFoundError` when running with `uv`
 
-### Testing (TST)
 
 ## Version 0.5.0, 2025-10-13
 

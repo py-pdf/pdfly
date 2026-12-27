@@ -50,13 +50,7 @@ import sys
 from io import BytesIO
 from pathlib import Path
 
-from pypdf import (
-    PageRange,
-    PasswordType,
-    PdfReader,
-    PdfWriter,
-    parse_filename_page_ranges,
-)
+from pypdf import PageRange, PasswordType, PdfReader, PdfWriter
 from rich.console import Console
 
 
@@ -74,15 +68,14 @@ def main(
     )
     # Without an output file, the PDF is written to standard output.
     # pypdf needs to seek in the stream it writes to, and stdout can be a pipe,
-    # so the PDF is first written to a buffer, then copied to stdout.
-    output_fh = open(output, "wb") if output else BytesIO()
+    # so the PDF is first written to a buffer, then copied out. The output file
+    # can also be one of the inputs, so it is only opened once all are read.
+    output_fh = BytesIO()
 
     writer = PdfWriter()
     in_fs = {}
     try:
-        for filepath, page_range in filename_page_ranges:  # type: ignore
-            if verbose:
-                print(filepath, page_range, file=sys.stderr)
+        for filepath, page_ranges in filename_page_ranges:
             if filepath not in in_fs:
                 in_fs[filepath] = open(filepath, "rb")
 
@@ -96,51 +89,89 @@ def main(
                 )
                 sys.exit(1)
             num_pages = len(reader.pages)
-            start, end, _step = page_range.indices(num_pages)
-            if (
-                start < 0
-                or end < 0
-                or start >= num_pages
-                or end > num_pages
-                or start > end
-            ):
-                print(
-                    f"WARNING: Page range {page_range} is out of bounds",
-                    file=sys.stderr,
+            selected_page_nums: list[int] = []
+            for page_range in page_ranges:
+                if verbose:
+                    print(filepath, page_range, file=sys.stderr)
+                start, end, step = page_range.indices(num_pages)
+                if step < 0:
+                    # Mirror a reverse range, so that the checks for a
+                    # forward range apply to it
+                    start, end = num_pages - 1 - start, num_pages - 1 - end
+                if (
+                    start < 0
+                    or end < 0
+                    or start >= num_pages
+                    or end > num_pages
+                    or start > end
+                ):
+                    print(
+                        f"WARNING: Page range {page_range} is out of bounds",
+                        file=sys.stderr,
+                    )
+                selected_page_nums.extend(
+                    range(*page_range.indices(num_pages))
                 )
             if inverted_page_selection:
-                all_page_nums = set(range(len(reader.pages)))
-                page_nums = set(range(*page_range.indices(len(reader.pages))))
-                inverted_page_nums = all_page_nums - page_nums
-                for page_num in inverted_page_nums:
-                    writer.add_page(reader.pages[page_num])
-            else:
-                for page_num in range(*page_range.indices(len(reader.pages))):
-                    writer.add_page(reader.pages[page_num])
+                # All ranges of one file argument are removed from a single
+                # copy of the file
+                removed = set(selected_page_nums)
+                selected_page_nums = [
+                    page_num
+                    for page_num in range(num_pages)
+                    if page_num not in removed
+                ]
+            # append, unlike add_page, also brings the form fields and
+            # bookmarks of the selected pages
+            writer.append(reader, pages=selected_page_nums)
         writer.write(output_fh)
-        if isinstance(output_fh, BytesIO):
-            sys.stdout.flush()
-            sys.stdout.buffer.write(output_fh.getvalue())
-            sys.stdout.buffer.flush()
+        pdf_bytes = output_fh.getvalue()
     except Exception as error:
         raise RuntimeError(f"Error while reading {filename}") from error
     finally:
         output_fh.close()
+    if output:
+        Path(output).write_bytes(pdf_bytes)
+    else:
+        sys.stdout.flush()
+        sys.stdout.buffer.write(pdf_bytes)
+        sys.stdout.buffer.flush()
     # In 3.0, input files must stay open until output is written.
     # Not closing the in_fs because this script exits now.
 
 
+def group_page_ranges_by_file(
+    args: list[str],
+) -> list[tuple[str, list[PageRange]]]:
+    """
+    Group the page ranges with the filename that precedes them.
+
+    The first argument must be a filename. A filename that is not followed by
+    a page range stands for all pages of the file. A file that is named twice
+    forms two groups.
+    """
+    groups: list[tuple[str, list[PageRange]]] = []
+    for arg in args:
+        if groups and PageRange.valid(arg):
+            groups[-1][1].append(PageRange(arg))
+        else:
+            groups.append((arg, []))
+    return [
+        (filename, page_ranges or [PageRange(":")])
+        for filename, page_ranges in groups
+    ]
+
+
 def parse_filepaths_and_pagerange_args(
     console: Console, filename: Path, fn_pgrgs: list[str] | None
-) -> list[tuple[Path, PageRange]]:
-    fn_pgrgs_l = list(fn_pgrgs) if fn_pgrgs else []
-    fn_pgrgs_l.insert(0, str(filename))
+) -> list[tuple[Path, list[PageRange]]]:
+    fn_pgrgs_l = [str(filename), *(fn_pgrgs or [])]
     filename_page_ranges, invalid_filepaths = [], []
-    for filepath, page_range in parse_filename_page_ranges(fn_pgrgs_l):  # type: ignore
+    for filepath, page_ranges in group_page_ranges_by_file(fn_pgrgs_l):
         if Path(filepath).is_file():
-            filename_page_ranges.append((Path(filepath), page_range))
+            filename_page_ranges.append((Path(filepath), page_ranges))
         else:
-            invalid_filepaths.append(str(filepath))
+            invalid_filepaths.append(filepath)
     if invalid_filepaths:
         console.print(
             f"[red]Error: invalid file path or page range provided: {' '.join(invalid_filepaths)}"

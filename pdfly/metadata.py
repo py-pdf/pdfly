@@ -3,16 +3,83 @@
 import stat
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 from pydantic import BaseModel, field_serializer
 from pypdf import PdfReader
+from pypdf.constants import UserAccessPermissions
 
 from ._utils import OutputOptions
+
+if TYPE_CHECKING:
+    from pypdf.generic import DictionaryObject
+
+# The permissions of the standard security handler: name, flag of the /P
+# entry and the minimum revision which defines the flag.
+PERMISSIONS = (
+    ("print", UserAccessPermissions.PRINT, 2),
+    ("modify", UserAccessPermissions.MODIFY, 2),
+    ("copy", UserAccessPermissions.EXTRACT, 2),
+    ("annotate", UserAccessPermissions.ADD_OR_MODIFY, 2),
+    ("fill-forms", UserAccessPermissions.FILL_FORM_FIELDS, 3),
+    (
+        "copy-for-accessibility",
+        UserAccessPermissions.EXTRACT_TEXT_AND_GRAPHICS,
+        3,
+    ),
+    ("assemble", UserAccessPermissions.ASSEMBLE_DOC, 3),
+    ("print-high-quality", UserAccessPermissions.PRINT_TO_REPRESENTATION, 3),
+)
+
+
+def decode_permissions(p_value: int, revision: int) -> dict[str, bool]:
+    """Return which permissions the /P entry of the /Encrypt dict grants."""
+    return {
+        name: bool(p_value & flag)
+        for name, flag, min_revision in PERMISSIONS
+        if revision >= min_revision
+    }
+
+
+def format_permissions(encryption: "EncryptionData | None") -> str:
+    """Summarize the permissions on one line, naming the shorter list."""
+    if encryption is None:
+        return "all (not encrypted)"
+    allowed = [name for name, ok in encryption.permissions.items() if ok]
+    denied = [name for name, ok in encryption.permissions.items() if not ok]
+    if not denied:
+        return "all"
+    if not allowed:
+        return "none"
+    if len(denied) <= len(allowed):
+        return f"all except {', '.join(denied)}"
+    return f"only {', '.join(allowed)}"
 
 
 class EncryptionData(BaseModel):
     revision: int
     v_value: int
+    permissions: dict[str, bool]
+
+
+def get_encryption_data(reader: PdfReader) -> EncryptionData:
+    """
+    Read the encryption dictionary of an encrypted PDF.
+
+    The encryption dictionary itself is not encrypted, so it can be read
+    without the password.
+    """
+    # PdfReader already checked the types of these entries
+    encrypt = cast("DictionaryObject", reader.trailer["/Encrypt"].get_object())
+    revision = cast("int", encrypt["/R"])
+    # /P is a signed 32-bit integer, which some producers write as negative
+    p_value = cast("int", encrypt["/P"]) & 0xFFFFFFFF
+    return EncryptionData(
+        # /V is optional and defaults to 0
+        v_value=cast("int", encrypt.get("/V", 0)),
+        revision=revision,
+        permissions=decode_permissions(p_value, revision),
+    )
 
 
 class MetaInfo(BaseModel):
@@ -53,14 +120,7 @@ def main(pdf: Path, output: OutputOptions) -> None:
     if reader.is_encrypted:
         pdf_stat = pdf.stat()
         meta = MetaInfo(
-            encryption=(
-                EncryptionData(
-                    v_value=reader._encryption.V,
-                    revision=reader._encryption.R,
-                )
-                if reader._encryption
-                else None
-            ),
+            encryption=get_encryption_data(reader),
             pdf_file_version=reader.pdf_header,
             # OS Info
             file_permissions=f"{stat.filemode(pdf_stat.st_mode)}",
@@ -88,7 +148,7 @@ def main(pdf: Path, output: OutputOptions) -> None:
             modification_time=datetime.fromtimestamp(pdf_stat.st_mtime),
             access_time=datetime.fromtimestamp(pdf_stat.st_atime),
             images=[
-                len(image.data)
+                len(image.data or b"")
                 for page in reader.pages
                 for image in page.images
             ],
@@ -130,7 +190,8 @@ def main(pdf: Path, output: OutputOptions) -> None:
         if meta.keywords:
             table.add_row("Keywords", meta.keywords)
         table.add_row("Pages", f"{meta.pages:,}" if meta.pages else "unknown")
-        table.add_row("Encrypted", f"{meta.encryption}")
+        table.add_row("Encrypted", "yes" if meta.encryption else "no")
+        table.add_row("Permissions", format_permissions(meta.encryption))
         table.add_row("PDF File Version", meta.pdf_file_version)
         table.add_row("Page Layout", meta.page_layout)
         table.add_row("Page Mode", meta.page_mode)

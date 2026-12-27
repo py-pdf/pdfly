@@ -7,8 +7,26 @@ from pathlib import Path
 import pytest
 from fpdf import FPDF
 from pypdf import PdfWriter
+from pypdf.constants import UserAccessPermissions
 
-from .conftest import RESOURCES_ROOT, run_cli
+from .conftest import (
+    PROJECT_ROOT,
+    RESOURCES_ROOT,
+    patch_images_without_data,
+    plain,
+    run_cli,
+)
+
+ALL_PERMISSIONS = {
+    "print": True,
+    "modify": True,
+    "copy": True,
+    "annotate": True,
+    "fill-forms": True,
+    "copy-for-accessibility": True,
+    "assemble": True,
+    "print-high-quality": True,
+}
 
 
 @pytest.fixture
@@ -51,8 +69,18 @@ def encrypted_pdf(tmp_path: Path) -> Path:
     return path
 
 
+def encrypt(
+    tmp_path: Path, algorithm: str, permissions: UserAccessPermissions
+) -> Path:
+    writer = PdfWriter(clone_from=RESOURCES_ROOT / "box.pdf")
+    writer.encrypt("secret", algorithm=algorithm, permissions_flag=permissions)
+    path = tmp_path / "encrypted.pdf"
+    writer.write(path)
+    return path
+
+
 def run_meta(
-    pdf: Path, output: str, capsys: pytest.CaptureFixture
+    pdf: Path, output: str, capsys: pytest.CaptureFixture[str]
 ) -> tuple[int | str | None, str, str]:
     exit_code = run_cli(["meta", str(pdf), "--output", output])
     captured = capsys.readouterr()
@@ -60,7 +88,7 @@ def run_meta(
 
 
 def test_meta_json_with_info(
-    pdf_with_info: Path, capsys: pytest.CaptureFixture
+    pdf_with_info: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     exit_code, out, err = run_meta(pdf_with_info, "json", capsys)
 
@@ -84,7 +112,7 @@ def test_meta_json_with_info(
 
 
 def test_meta_json_without_info(
-    pdf_without_info: Path, capsys: pytest.CaptureFixture
+    pdf_without_info: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     exit_code, out, err = run_meta(pdf_without_info, "json", capsys)
 
@@ -100,21 +128,25 @@ def test_meta_json_without_info(
 
 
 def test_meta_json_encrypted(
-    encrypted_pdf: Path, capsys: pytest.CaptureFixture
+    encrypted_pdf: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     exit_code, out, err = run_meta(encrypted_pdf, "json", capsys)
 
     assert exit_code == 0, err
     assert not err
     meta = json.loads(out)
-    assert meta["encryption"] == {"revision": 6, "v_value": 5}
+    assert meta["encryption"] == {
+        "revision": 6,
+        "v_value": 5,
+        "permissions": ALL_PERMISSIONS,
+    }
     # Regression test: this used to be read at the parser's current position
     assert meta["pdf_file_version"] == "%PDF-1.3"
     assert meta["pages"] is None
 
 
 def test_meta_text_with_info(
-    pdf_with_info: Path, capsys: pytest.CaptureFixture
+    pdf_with_info: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     exit_code, out, err = run_meta(pdf_with_info, "text", capsys)
 
@@ -138,7 +170,7 @@ def test_meta_text_with_info(
 
 
 def test_meta_text_without_info(
-    pdf_without_info: Path, capsys: pytest.CaptureFixture
+    pdf_without_info: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     exit_code, out, err = run_meta(pdf_without_info, "text", capsys)
 
@@ -151,7 +183,7 @@ def test_meta_text_without_info(
 
 
 def test_meta_text_encrypted(
-    encrypted_pdf: Path, capsys: pytest.CaptureFixture
+    encrypted_pdf: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     exit_code, out, err = run_meta(encrypted_pdf, "text", capsys)
 
@@ -162,3 +194,136 @@ def test_meta_text_encrypted(
     assert "unknown" in out  # number of pages
     # Fonts cannot be listed without the password:
     assert "Fonts" not in out
+
+
+@pytest.mark.parametrize(
+    ("algorithm", "permissions", "expected"),
+    [
+        pytest.param(
+            # Revision 2 only defines the first four permissions
+            "RC4-40",
+            UserAccessPermissions.PRINT,
+            {"print": True, "modify": False, "copy": False, "annotate": False},
+            id="revision-2",
+        ),
+        pytest.param(
+            "RC4-128",
+            UserAccessPermissions.PRINT
+            | UserAccessPermissions.EXTRACT_TEXT_AND_GRAPHICS,
+            {
+                **dict.fromkeys(ALL_PERMISSIONS, False),
+                "print": True,
+                "copy-for-accessibility": True,
+            },
+            id="revision-3",
+        ),
+        pytest.param(
+            "AES-256",
+            UserAccessPermissions.all() & ~UserAccessPermissions.MODIFY,
+            {**ALL_PERMISSIONS, "modify": False},
+            id="revision-6",
+        ),
+    ],
+)
+def test_meta_json_permissions(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    algorithm: str,
+    permissions: UserAccessPermissions,
+    expected: dict[str, bool],
+) -> None:
+    # Arrange
+    pdf = encrypt(tmp_path, algorithm, permissions)
+
+    # Act
+    exit_code, out, err = run_meta(pdf, "json", capsys)
+
+    # Assert
+    assert exit_code == 0, err
+    assert json.loads(out)["encryption"]["permissions"] == expected
+
+
+def test_meta_json_permissions_of_libreoffice_pdf(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Arrange
+    # qpdf --show-encryption: all permissions except "modify document assembly"
+    pdf = (
+        PROJECT_ROOT
+        / "sample-files"
+        / "005-libreoffice-writer-password"
+        / "libreoffice-writer-password.pdf"
+    )
+
+    # Act
+    exit_code, out, err = run_meta(pdf, "json", capsys)
+
+    # Assert
+    assert exit_code == 0, err
+    assert json.loads(out)["encryption"]["permissions"] == {
+        **ALL_PERMISSIONS,
+        "assemble": False,
+    }
+
+
+@pytest.mark.parametrize(
+    ("permissions", "expected"),
+    [
+        pytest.param(UserAccessPermissions.all(), "all", id="all"),
+        pytest.param(UserAccessPermissions(0), "none", id="none"),
+        pytest.param(
+            UserAccessPermissions.all()
+            & ~UserAccessPermissions.ASSEMBLE_DOC
+            & ~UserAccessPermissions.MODIFY,
+            "all except modify, assemble",
+            id="few-denied",
+        ),
+        pytest.param(
+            UserAccessPermissions.PRINT | UserAccessPermissions.EXTRACT,
+            "only print, copy",
+            id="few-allowed",
+        ),
+    ],
+)
+def test_meta_text_permissions(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    permissions: UserAccessPermissions,
+    expected: str,
+) -> None:
+    # Arrange
+    pdf = encrypt(tmp_path, "AES-256", permissions)
+
+    # Act
+    exit_code, out, err = run_meta(pdf, "text", capsys)
+
+    # Assert
+    assert exit_code == 0, err
+    assert "Encrypted yes" in plain(out)
+    assert f"Permissions {expected} " in plain(out)
+
+
+def test_meta_text_permissions_not_encrypted(
+    pdf_with_info: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    exit_code, out, err = run_meta(pdf_with_info, "text", capsys)
+
+    assert exit_code == 0, err
+    assert "Encrypted no" in plain(out)
+    assert "Permissions all (not encrypted)" in plain(out)
+
+
+def test_meta_counts_image_without_data_as_zero_bytes(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    An image whose data pypdf could not read is counted with 0 bytes.
+
+    pypdf 7.4.0 types ImageFile.data as bytes | None.
+    """
+    patch_images_without_data(monkeypatch)
+
+    exit_code, out, err = run_meta(RESOURCES_ROOT / "box.pdf", "json", capsys)
+
+    assert exit_code == 0, err
+    assert json.loads(out)["images"] == [0]

@@ -5,14 +5,18 @@ Subcommands are added here.
 """
 
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
+from pypdf.errors import FileNotDecryptedError
+from typer.core import TyperGroup
 
+import pdfly._utils
 import pdfly.booklet
 import pdfly.cat
 import pdfly.check_sign
 import pdfly.compress
+import pdfly.decrypt
 import pdfly.extract_annotated_pages
 import pdfly.extract_images
 import pdfly.extract_links
@@ -36,7 +40,30 @@ def version_callback(value: bool) -> None:
         raise typer.Exit
 
 
+class PdflyGroup(TyperGroup):
+    """Show a hint instead of a traceback for password-protected PDFs."""
+
+    def invoke(self, ctx: Any) -> Any:  # noqa: ANN401
+        try:
+            return super().invoke(ctx)
+        except Exception as error:
+            cause: BaseException | None = error
+            while cause is not None:
+                if isinstance(cause, FileNotDecryptedError):
+                    typer.echo(
+                        "Error: the PDF is password protected. Remove the"
+                        " password first with:"
+                        " pdfly decrypt --password <password>"
+                        " input.pdf output.pdf",
+                        err=True,
+                    )
+                    raise typer.Exit(code=1) from error
+                cause = cause.__cause__
+            raise
+
+
 entry_point = typer.Typer(
+    cls=PdflyGroup,
     add_completion=False,
     help=(
         "pdfly is a pure-python cli application for manipulating PDF files."
@@ -45,7 +72,7 @@ entry_point = typer.Typer(
 )
 
 
-@entry_point.callback()  # type: ignore[misc]
+@entry_point.callback()
 def common(
     ctx: typer.Context,
     version: bool = typer.Option(None, "--version", callback=version_callback),
@@ -53,7 +80,7 @@ def common(
     pass
 
 
-@entry_point.command(name="2-up", help=pdfly.up2.__doc__)  # type: ignore[misc]
+@entry_point.command(name="2-up", help=pdfly.up2.__doc__)
 def up2(
     pdf: Annotated[
         Path,
@@ -68,7 +95,7 @@ def up2(
     pdfly.up2.main(pdf, out)
 
 
-@entry_point.command(name="booklet", help=pdfly.booklet.__doc__)  # type: ignore[misc]
+@entry_point.command(name="booklet", help=pdfly.booklet.__doc__)
 def booklet(
     filename: Annotated[
         Path,
@@ -112,7 +139,7 @@ def booklet(
     pdfly.booklet.main(filename, output, blank_page, centerfold)
 
 
-@entry_point.command(name="cat", help=pdfly.cat.__doc__)  # type: ignore[misc]
+@entry_point.command(name="cat", help=pdfly.cat.__doc__)
 def cat(
     filename: Annotated[
         Path,
@@ -166,7 +193,7 @@ def check_sign(
     pdfly.check_sign.main(filename, pem, verbose)
 
 
-@entry_point.command(name="compress", help=pdfly.compress.__doc__)  # type: ignore[misc]
+@entry_point.command(name="compress", help=pdfly.compress.__doc__)
 def compress(
     pdf: Annotated[
         Path,
@@ -188,7 +215,7 @@ def compress(
 
 @entry_point.command(
     name="extract-annotated-pages", help=pdfly.extract_annotated_pages.__doc__
-)  # type: ignore[misc]
+)
 def extract_annotated_pages(
     input_pdf: Annotated[
         Path,
@@ -212,7 +239,7 @@ def extract_annotated_pages(
     pdfly.extract_annotated_pages.main(input_pdf, output_pdf)
 
 
-@entry_point.command(name="extract-images", help=pdfly.extract_images.__doc__)  # type: ignore[misc]
+@entry_point.command(name="extract-images", help=pdfly.extract_images.__doc__)
 def extract_images(
     pdf: Annotated[
         Path,
@@ -226,11 +253,21 @@ def extract_images(
         str,
         typer.Argument(help="page range of the pages to extract images from"),
     ] = ":",
+    output_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--output-dir",
+            help="Directory where extracted images are written.",
+            dir_okay=True,
+            file_okay=False,
+            resolve_path=True,
+        ),
+    ] = None,
 ) -> None:
-    pdfly.extract_images.main(pdf, pgrgs)
+    pdfly.extract_images.main(pdf, pgrgs, output_dir)
 
 
-@entry_point.command(name="extract-links", help=pdfly.extract_links.__doc__)  # type: ignore[misc]
+@entry_point.command(name="extract-links", help=pdfly.extract_links.__doc__)
 def extract_links(
     pdf: Annotated[
         Path,
@@ -251,7 +288,7 @@ def extract_links(
     pdfly.extract_links.main(pdf, output_format)
 
 
-@entry_point.command(name="extract-text")  # type: ignore[misc]
+@entry_point.command(name="extract-text")
 def extract_text(
     pdf: Annotated[
         Path,
@@ -293,7 +330,7 @@ If there are no "[]" substrings, the output is stored in one file.""",
                 file.write(page.extract_text() + "\n")
 
 
-@entry_point.command(name="meta", help=pdfly.metadata.__doc__)  # type: ignore[misc]
+@entry_point.command(name="meta", help=pdfly.metadata.__doc__)
 def metadata(
     pdf: Annotated[
         Path,
@@ -303,8 +340,8 @@ def metadata(
             resolve_path=True,
         ),
     ],
-    output: pdfly.metadata.OutputOptions = typer.Option(  # noqa
-        pdfly.metadata.OutputOptions.text.value,
+    output: pdfly._utils.OutputOptions = typer.Option(  # noqa
+        pdfly._utils.OutputOptions.text.value,
         "--output",
         "-o",
         help="output format",
@@ -314,7 +351,7 @@ def metadata(
     pdfly.metadata.main(pdf, output)
 
 
-@entry_point.command(name="pagemeta", help=pdfly.pagemeta.__doc__)  # type: ignore[misc]
+@entry_point.command(name="pagemeta", help=pdfly.pagemeta.__doc__)
 def pagemeta(
     pdf: Annotated[
         Path,
@@ -325,8 +362,8 @@ def pagemeta(
         ),
     ],
     page_index: int,
-    output: pdfly.metadata.OutputOptions = typer.Option(  # noqa
-        pdfly.metadata.OutputOptions.text.value,
+    output: pdfly._utils.OutputOptions = typer.Option(  # noqa
+        pdfly._utils.OutputOptions.text.value,
         "--output",
         "-o",
         help="output format",
@@ -361,7 +398,7 @@ def rm(
     pdfly.rm.main(filename, fn_pgrgs, output, verbose)
 
 
-@entry_point.command(name="rotate", help=pdfly.rotate.__doc__)  # type: ignore[misc]
+@entry_point.command(name="rotate", help=pdfly.rotate.__doc__)
 def rotate(
     filename: Annotated[
         Path,
@@ -408,7 +445,36 @@ def sign(
     pdfly.sign.main(filename, output, in_place, p12, p12_password)
 
 
-@entry_point.command(name="uncompress", help=pdfly.uncompress.__doc__)  # type: ignore[misc]
+@entry_point.command(name="decrypt", help=pdfly.decrypt.__doc__)
+def decrypt(
+    input_file: Annotated[
+        Path | None,
+        typer.Argument(
+            dir_okay=False,
+            help="Path to the encrypted PDF file, or '-' to read from STDIN.",
+        ),
+    ] = None,
+    output_file: Annotated[
+        Path | None,
+        typer.Argument(
+            dir_okay=False,
+            help="Path where the decrypted PDF is written."
+            " If omitted, the PDF is written to standard output.",
+        ),
+    ] = None,
+    password: Annotated[
+        str | None,
+        typer.Option(
+            "-p",
+            "--password",
+            help="The password required to decrypt the PDF.",
+        ),
+    ] = None,
+) -> None:
+    pdfly.decrypt.main(input_file, output_file, password)
+
+
+@entry_point.command(name="uncompress", help=pdfly.uncompress.__doc__)
 def uncompress(
     pdf: Annotated[
         Path,
@@ -428,7 +494,7 @@ def uncompress(
     pdfly.uncompress.main(pdf, output)
 
 
-@entry_point.command(name="update-offsets", help=pdfly.update_offsets.__doc__)  # type: ignore[misc]
+@entry_point.command(name="update-offsets", help=pdfly.update_offsets.__doc__)
 def update_offsets(
     file_in: Annotated[
         Path,
@@ -452,7 +518,7 @@ def update_offsets(
     pdfly.update_offsets.main(file_in, file_out, encoding, verbose)
 
 
-@entry_point.command(name="x2pdf", help=pdfly.x2pdf.__doc__)  # type: ignore[misc]
+@entry_point.command(name="x2pdf", help=pdfly.x2pdf.__doc__)
 def x2pdf(
     x: list[
         Annotated[

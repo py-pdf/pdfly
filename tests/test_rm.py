@@ -12,7 +12,7 @@ from .test_cat import extract_embedded_images
 
 
 def test_rm_incorrect_number_of_args(
-    capsys: CaptureFixture, tmp_path: Path
+    capsys: CaptureFixture[str], tmp_path: Path
 ) -> None:
     with chdir(tmp_path):
         exit_code = run_cli(["rm", str(RESOURCES_ROOT / "box.pdf")])
@@ -21,7 +21,7 @@ def test_rm_incorrect_number_of_args(
     assert "Missing" in captured.err
 
 
-def test_rm_subset_ok(capsys: CaptureFixture, tmp_path: Path) -> None:
+def test_rm_subset_ok(capsys: CaptureFixture[str], tmp_path: Path) -> None:
     with chdir(tmp_path):
         exit_code = run_cli(
             [
@@ -43,11 +43,72 @@ def test_rm_subset_ok(capsys: CaptureFixture, tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
+    ("page_ranges", "expected_pages"),
+    [
+        pytest.param([":6", "7:"], ["7"], id="help-example-keep-page-seven"),
+        pytest.param(["1:3", "5"], ["1", "4", "5", "7", "8"], id="two-ranges"),
+        pytest.param(["::2", "1::2"], [], id="ranges-that-cover-every-page"),
+    ],
+)
+def test_rm_several_ranges_of_one_file(
+    tmp_path: Path, page_ranges: list[str], expected_pages: list[str]
+) -> None:
+    """
+    Rm removes all page ranges given for one file from a single copy of it.
+
+    Before, rm wrote one copy of the file per page range, each copy missing
+    only that range.
+    """
+    output_pdf = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        [
+            "rm",
+            str(RESOURCES_ROOT / "input8.pdf"),
+            *page_ranges,
+            "-o",
+            str(output_pdf),
+        ]
+    )
+
+    assert exit_code == 0
+    pages = [
+        page.extract_text().strip() for page in PdfReader(output_pdf).pages
+    ]
+    assert pages == expected_pages
+
+
+@pytest.mark.parametrize(
+    ("args", "expected_pages"),
+    [
+        pytest.param(
+            ["rm", "-o", "doc.pdf", "doc.pdf", "--", "-1"], 7, id="rm"
+        ),
+        pytest.param(
+            ["cat", "-o", "doc.pdf", "doc.pdf", "doc.pdf"], 16, id="cat"
+        ),
+    ],
+)
+def test_output_is_input(
+    tmp_path: Path, args: list[str], expected_pages: int
+) -> None:
+    """Rm and cat can write back to a file they read."""
+    pdf = tmp_path / "doc.pdf"
+    pdf.write_bytes((RESOURCES_ROOT / "input8.pdf").read_bytes())
+
+    with chdir(tmp_path):
+        exit_code = run_cli(args)
+
+    assert exit_code == 0
+    assert len(PdfReader(pdf).pages) == expected_pages
+
+
+@pytest.mark.parametrize(
     "page_range",
     ["a", "-", "1-", "1-1-1", "1:1:1:1"],
 )
 def test_rm_subset_invalid_args(
-    capsys: CaptureFixture, tmp_path: Path, page_range: str
+    capsys: CaptureFixture[str], tmp_path: Path, page_range: str
 ) -> None:
     with chdir(tmp_path):
         exit_code = run_cli(
@@ -65,7 +126,7 @@ def test_rm_subset_invalid_args(
 
 
 def test_rm_subset_warn_on_missing_pages(
-    capsys: CaptureFixture, tmp_path: Path
+    capsys: CaptureFixture[str], tmp_path: Path
 ) -> None:
     with chdir(tmp_path):
         exit_code = run_cli(
@@ -118,7 +179,7 @@ def test_rm_combine_files(
     pdf_file_100: Path,
     pdf_file_abc: Path,
     tmp_path: Path,
-    capsys: CaptureFixture,
+    capsys: CaptureFixture[str],
 ) -> None:
     with chdir(tmp_path):
         output_pdf_path = tmp_path / "out.pdf"

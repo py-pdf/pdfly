@@ -23,7 +23,12 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
-        platform: [ubuntu-latest, windows-latest, macos-latest]
+        platform: [ubuntu-latest, windows-latest]
+        include:
+          # GitHub has few macOS runners, so jobs can wait for a long time.
+          # Keep in sync with PYTHON_LATEST: "env" is not available here
+          - python-version: "3.15"
+            platform: macos-latest
     name: pytest on ${{ matrix.python-version }} / ${{ matrix.platform }}
     runs-on: ${{ matrix.platform }}
     steps:
@@ -116,7 +121,7 @@ jobs:
     - name: Lint with mypy
       run: mypy pdfly/ tests/
     - name: Spell Check Repo
-      uses: crate-ci/typos@276087d9a4f06398b3e04825487805e2d7375888 # v1.52.2
+      uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
 
   package:
     name: Build & verify package
@@ -130,8 +135,8 @@ jobs:
           python-version: ${{ env.PYTHON_LATEST }}
       - name: Build package
         run: |
-          python -m pip install build check-wheel-contents
-          python -m build
+          python -m pip install uv check-wheel-contents
+          uv build
           ls -l dist
           check-wheel-contents dist/*.whl
       - name: Test installing package
@@ -159,6 +164,11 @@ jobs:
       - name: Build docs, treating warnings as errors
         working-directory: docs
         run: sphinx-build -W -b html . _build/html
+      - name: Check that the documented CLI help is up to date
+        # Uses the typer and rich versions of uv.lock, like pre-commit does
+        run: |
+          python -m pip install uv
+          uv run --frozen --isolated --no-dev python docs/check_cli_help.py
 
   # Single stable check to mark as "required" in the branch protection rules,
   # so the matrix can change without touching the repository settings.
