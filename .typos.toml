@@ -1,7 +1,8 @@
+[files]
+extend-exclude = ["sample-files"]  # git submodule with its own repository
+
 [default]
 extend-ignore-identifiers-re = [
     "certifi",
     "FlateDecode",
-    # This typo appears in a .tex file in the sample-files git submodule:
-    "exampe"
 ]

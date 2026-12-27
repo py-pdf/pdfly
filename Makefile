@@ -2,10 +2,9 @@ SHELL := /bin/bash
 
 maint:
 	pre-commit autoupdate
-	python -m pip install --upgrade .
-	# Universal lock: valid on every platform and Python version pdfly supports
-	uv pip compile pyproject.toml --group dev --group docs --universal --python-version 3.11 -o pylock.toml
-	uv pip install -r pylock.toml
+	uv lock --upgrade
+	# Install into the active virtual environment. The docs group needs Python 3.13+
+	uv sync --active --inexact --group docs
 	git submodule update --remote
 
 # Step 1 of a release: bump version, update CHANGELOG, write the commit message.

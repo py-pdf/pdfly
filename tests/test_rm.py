@@ -79,6 +79,31 @@ def test_rm_several_ranges_of_one_file(
 
 
 @pytest.mark.parametrize(
+    ("args", "expected_pages"),
+    [
+        pytest.param(
+            ["rm", "-o", "doc.pdf", "doc.pdf", "--", "-1"], 7, id="rm"
+        ),
+        pytest.param(
+            ["cat", "-o", "doc.pdf", "doc.pdf", "doc.pdf"], 16, id="cat"
+        ),
+    ],
+)
+def test_output_is_input(
+    tmp_path: Path, args: list[str], expected_pages: int
+) -> None:
+    """Rm and cat can write back to a file they read."""
+    pdf = tmp_path / "doc.pdf"
+    pdf.write_bytes((RESOURCES_ROOT / "input8.pdf").read_bytes())
+
+    with chdir(tmp_path):
+        exit_code = run_cli(args)
+
+    assert exit_code == 0
+    assert len(PdfReader(pdf).pages) == expected_pages
+
+
+@pytest.mark.parametrize(
     "page_range",
     ["a", "-", "1-", "1-1-1", "1:1:1:1"],
 )

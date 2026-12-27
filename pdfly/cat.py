@@ -68,8 +68,9 @@ def main(
     )
     # Without an output file, the PDF is written to standard output.
     # pypdf needs to seek in the stream it writes to, and stdout can be a pipe,
-    # so the PDF is first written to a buffer, then copied to stdout.
-    output_fh = open(output, "wb") if output else BytesIO()
+    # so the PDF is first written to a buffer, then copied out. The output file
+    # can also be one of the inputs, so it is only opened once all are read.
+    output_fh = BytesIO()
 
     writer = PdfWriter()
     in_fs = {}
@@ -92,7 +93,11 @@ def main(
             for page_range in page_ranges:
                 if verbose:
                     print(filepath, page_range, file=sys.stderr)
-                start, end, _step = page_range.indices(num_pages)
+                start, end, step = page_range.indices(num_pages)
+                if step < 0:
+                    # Mirror a reverse range, so that the checks for a
+                    # forward range apply to it
+                    start, end = num_pages - 1 - start, num_pages - 1 - end
                 if (
                     start < 0
                     or end < 0
@@ -116,17 +121,21 @@ def main(
                     for page_num in range(num_pages)
                     if page_num not in removed
                 ]
-            for page_num in selected_page_nums:
-                writer.add_page(reader.pages[page_num])
+            # append, unlike add_page, also brings the form fields and
+            # bookmarks of the selected pages
+            writer.append(reader, pages=selected_page_nums)
         writer.write(output_fh)
-        if isinstance(output_fh, BytesIO):
-            sys.stdout.flush()
-            sys.stdout.buffer.write(output_fh.getvalue())
-            sys.stdout.buffer.flush()
+        pdf_bytes = output_fh.getvalue()
     except Exception as error:
         raise RuntimeError(f"Error while reading {filename}") from error
     finally:
         output_fh.close()
+    if output:
+        Path(output).write_bytes(pdf_bytes)
+    else:
+        sys.stdout.flush()
+        sys.stdout.buffer.write(pdf_bytes)
+        sys.stdout.buffer.flush()
     # In 3.0, input files must stay open until output is written.
     # Not closing the in_fs because this script exits now.
 
