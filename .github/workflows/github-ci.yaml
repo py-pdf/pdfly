@@ -23,7 +23,12 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
-        platform: [ubuntu-latest, windows-latest, macos-latest]
+        platform: [ubuntu-latest, windows-latest]
+        include:
+          # GitHub has few macOS runners, so jobs can wait for a long time.
+          # Keep in sync with PYTHON_LATEST: "env" is not available here
+          - python-version: "3.15"
+            platform: macos-latest
     name: pytest on ${{ matrix.python-version }} / ${{ matrix.platform }}
     runs-on: ${{ matrix.platform }}
     steps:
