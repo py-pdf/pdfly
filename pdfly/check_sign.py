@@ -6,6 +6,10 @@ Examples
 
         Verifies the input.pdf with a PEM certificate bundle.
 
+    pdfly check-sign input.pdf --p12 certs.p12
+
+        Verifies the input.pdf with a PKCS12 certificate archive.
+
 
 """
 
@@ -13,11 +17,18 @@ import sys
 from pathlib import Path
 
 import typer
+from cryptography.hazmat.primitives.serialization import Encoding, pkcs12
 from endesive.pdf import PDFVerifier
 
 
-def main(filename: Path, pem: Path, verbose: bool | None) -> None:
-    x509_certificates = [pem.read_bytes()]
+def main(
+    filename: Path,
+    pem: Path | None,
+    p12: Path | None,
+    p12_password: str | None,
+    verbose: bool | None,
+) -> None:
+    x509_certificates = _load_certificates(pem, p12, p12_password)
     try:
         verifier = PDFVerifier(filename.read_bytes(), x509_certificates)
         if not verifier.is_signed:
@@ -54,3 +65,24 @@ def main(filename: Path, pem: Path, verbose: bool | None) -> None:
             raise typer.Exit(code=1)
 
     print(f"Check succeeded{details_str}.")
+
+
+def _load_certificates(
+    pem: Path | None, p12: Path | None, p12_password: str | None
+) -> list[bytes]:
+    if pem is not None and p12 is None:
+        return [pem.read_bytes()]
+    if p12 is None or pem is not None:
+        raise typer.BadParameter(
+            "Exactly one of the options --pem or --p12 is required."
+        )
+    password = p12_password.encode() if p12_password is not None else None
+    try:
+        _, cert, extra_certs = pkcs12.load_key_and_certificates(
+            p12.read_bytes(), password
+        )
+    except ValueError as error:  # wrong password or malformed file
+        raise typer.BadParameter(f"Invalid PKCS12 file: {error}") from error
+    # cert is None when no certificate matches a private key of the archive
+    certs = extra_certs if cert is None else [cert, *extra_certs]
+    return [cert.public_bytes(Encoding.DER) for cert in certs]

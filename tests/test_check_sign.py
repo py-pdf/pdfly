@@ -2,11 +2,17 @@ from contextlib import chdir
 from pathlib import Path
 
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives.serialization import NoEncryption, pkcs12
 from fpdf import FPDF
 
 import pdfly.check_sign
 
 from .conftest import RESOURCES_ROOT, plain, run_cli
+
+SIGNED_PDF = str(RESOURCES_ROOT / "sign_pkcs12.pdf")
+PEM = str(RESOURCES_ROOT / "signing-certificate.crt")
+P12 = str(RESOURCES_ROOT / "signing-certificate.p12")
 
 
 def test_check_sign_manipulated_content(
@@ -224,3 +230,53 @@ def test_check_sign_invalid_signature(
         "Check failed (Signature not ok, Content hash ok, Certificate ok)."
         in captured.err
     )
+
+
+@pytest.mark.parametrize(
+    ("args", "expected_exit_code", "expected_message"),
+    [
+        (["--p12", P12, "--p12-password", "fpdf2"], 0, "Check succeeded."),
+        (["--p12", P12, "-p", "wrong"], 2, "Invalid PKCS12 file: "),
+        (["--p12", P12], 2, "Invalid PKCS12 file: "),
+        (["--p12", PEM], 2, "Invalid PKCS12 file: "),
+        ([], 2, "Exactly one of the options"),
+        (["--pem", PEM, "--p12", P12], 2, "Exactly one of the options"),
+    ],
+)
+def test_check_sign_certificate_options(
+    capsys: pytest.CaptureFixture[str],
+    args: list[str],
+    expected_exit_code: int,
+    expected_message: str,
+) -> None:
+    exit_code = run_cli(["check-sign", SIGNED_PDF, *args])
+    captured = capsys.readouterr()
+
+    assert exit_code == expected_exit_code
+    assert expected_message in plain(captured.out + captured.err)
+
+
+@pytest.mark.parametrize(
+    ("names", "expected_exit_code"),
+    [
+        (["demo2_ca.root.crt.pem"], 1),
+        (["demo2_ca.root.crt.pem", "signing-certificate.crt"], 0),
+    ],
+)
+def test_check_sign_p12_without_private_key(
+    tmp_path: Path, names: list[str], expected_exit_code: int
+) -> None:
+    certs = [
+        x509.load_pem_x509_certificate((RESOURCES_ROOT / name).read_bytes())
+        for name in names
+    ]
+    p12 = tmp_path / "certs.p12"
+    p12.write_bytes(
+        pkcs12.serialize_key_and_certificates(
+            None, None, None, certs, NoEncryption()
+        )
+    )
+
+    exit_code = run_cli(["check-sign", SIGNED_PDF, "--p12", str(p12)])
+
+    assert exit_code == expected_exit_code
