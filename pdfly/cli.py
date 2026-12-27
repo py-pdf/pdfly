@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from pypdf import PageRange
+from pypdf.errors import ParseError
 
 import pdfly._utils
 import pdfly.booklet
@@ -139,9 +141,30 @@ def cat(
     verbose: bool = typer.Option(
         False, help="show page ranges as they are being read"
     ),
+    default_range: Annotated[
+        str | None,
+        typer.Option(
+            help="Page range for each input without an explicit range."
+        ),
+    ] = None,
 ) -> None:
+    parsed_range = None
+    if default_range is not None:
+        try:
+            parsed_range = PageRange(default_range)
+            parsed_range.indices(1)
+        except (ParseError, ValueError) as error:
+            raise typer.BadParameter(
+                "Use a page index or slice with a nonzero step.",
+                param_hint="--default-range",
+            ) from error
     pdfly.cat.main(
-        filename, fn_pgrgs, output=output, verbose=verbose, password=password
+        filename,
+        fn_pgrgs,
+        output=output,
+        verbose=verbose,
+        password=password,
+        default_range=parsed_range,
     )
 
 

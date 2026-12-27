@@ -234,6 +234,64 @@ def test_cat_combine_files(
 
 
 @pytest.mark.parametrize(
+    ("default_range", "overrides", "expected"),
+    [
+        ("0:1", [], ["0", "a"]),
+        ("0:1", ["1:3", "4"], ["0", "b", "c", "e"]),
+        ("-1", [], ["99", "z"]),
+    ],
+)
+def test_cat_default_range(
+    pdf_file_100: Path,
+    pdf_file_abc: Path,
+    tmp_path: Path,
+    default_range: str,
+    overrides: list[str],
+    expected: list[str],
+) -> None:
+    output = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        [
+            "cat",
+            f"--default-range={default_range}",
+            "--output",
+            str(output),
+            str(pdf_file_100),
+            str(pdf_file_abc),
+            *overrides,
+        ]
+    )
+
+    assert exit_code == 0
+    assert extract_text_pages(output) == expected
+
+
+@pytest.mark.parametrize("default_range", ["invalid", "::0"])
+def test_cat_invalid_default_range(
+    pdf_file_100: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    default_range: str,
+) -> None:
+    output = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        [
+            "cat",
+            f"--default-range={default_range}",
+            "--output",
+            str(output),
+            str(pdf_file_100),
+        ]
+    )
+
+    assert exit_code == 2
+    assert "Invalid value for --default-range" in capsys.readouterr().err
+    assert not output.exists()
+
+
+@pytest.mark.parametrize(
     ("page_range", "expected"),
     [
         ("22", ["22"]),
