@@ -51,8 +51,8 @@ def test_pagemeta_text_with_close_format(
 @pytest.mark.parametrize(
     ("width", "height", "label"),
     [
-        (792, 612, "(Letter)"),
-        (842, 595, "(close to format: A4)"),
+        pytest.param(792, 612, "(Letter)", id="letter"),
+        pytest.param(842, 595, "(close to format: A4)", id="rounded-a4"),
     ],
 )
 def test_pagemeta_recognizes_landscape_paper(
@@ -63,6 +63,11 @@ def test_pagemeta_recognizes_landscape_paper(
     height: int,
     label: str,
 ) -> None:
+    """
+    Pagemeta names the paper size of landscape pages.
+
+    The displayed width and height keep their original order.
+    """
     monkeypatch.setenv("COLUMNS", "120")
     path = tmp_path / "landscape.pdf"
     writer = PdfWriter()
@@ -119,12 +124,13 @@ def test_pagemeta_text_with_unknown_format(
 @pytest.mark.parametrize(
     ("width", "height", "expected"),
     [
-        (841.89, 595.28, "A4"),
-        (792, 612, "Letter"),
-        (842, 595, "close to format: A4"),
+        pytest.param(841.89, 595.28, "A4", id="exact-a4"),
+        pytest.param(792, 612, "Letter", id="letter"),
+        pytest.param(842, 595, "close to format: A4", id="rounded-a4"),
     ],
 )
 def test_landscape_page_format(
     width: float, height: float, expected: str
 ) -> None:
+    """The format lookup recognizes landscape paper sizes."""
     assert find_known_format(width, height) == expected
