@@ -24,8 +24,14 @@
     1. It is fine to use assert in the "arrange" step of a test to show which preconditions are expected before executing the code under test.
     2. Tests should have 3 sections: Arrange (setup data), Act (execute code under test), Assert (verify results). They do not need to have explicit comments separating the sections, but if the blocks get longer and more complex, it's appreciated.
     3. Prefer parametrized tests using `pytest.mark.parametrize` to cover multiple input scenarios efficiently.
+    4. The tests of a command belong in `tests/test_{command}.py`. Helpers used by several test files belong in `tests/conftest.py`.
 5. Project setup:
     1. Ensure the git submodule `sample-files` is initialized and updated
     2. Run `pre-commit install` to set up the git hook.
     3. Run `pytest` to execute the test suite.
     4. Ensure all tests pass before committing changes.
+6. AI usage:
+    1. Using AI is allowed in this project. Disclose it as described in "Commit Messages".
+    2. Rules for AI agents are part of this repository: general rules are in this file, and instructions for a specific task are skills in `.agents/skills/{name}/SKILL.md`. `.claude/skills/{name}` is a symlink to the skill, as Claude Code only looks there.
+7. Commands: When asked for one of these, read the skill and follow it:
+    * `Review {PR URL or number}`, e.g. `Review https://github.com/py-pdf/pdfly/pull/323`: [.agents/skills/review/SKILL.md](.agents/skills/review/SKILL.md)
