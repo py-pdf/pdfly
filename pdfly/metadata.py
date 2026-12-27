@@ -148,7 +148,7 @@ def main(pdf: Path, output: OutputOptions) -> None:
             modification_time=datetime.fromtimestamp(pdf_stat.st_mtime),
             access_time=datetime.fromtimestamp(pdf_stat.st_atime),
             images=[
-                len(image.data)
+                len(image.data or b"")
                 for page in reader.pages
                 for image in page.images
             ],

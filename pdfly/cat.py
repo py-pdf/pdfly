@@ -93,7 +93,11 @@ def main(
             for page_range in page_ranges:
                 if verbose:
                     print(filepath, page_range, file=sys.stderr)
-                start, end, _step = page_range.indices(num_pages)
+                start, end, step = page_range.indices(num_pages)
+                if step < 0:
+                    # Mirror a reverse range, so that the checks for a
+                    # forward range apply to it
+                    start, end = num_pages - 1 - start, num_pages - 1 - end
                 if (
                     start < 0
                     or end < 0
@@ -117,8 +121,9 @@ def main(
                     for page_num in range(num_pages)
                     if page_num not in removed
                 ]
-            for page_num in selected_page_nums:
-                writer.add_page(reader.pages[page_num])
+            # append, unlike add_page, also brings the form fields and
+            # bookmarks of the selected pages
+            writer.append(reader, pages=selected_page_nums)
         writer.write(output_fh)
         pdf_bytes = output_fh.getvalue()
     except Exception as error:

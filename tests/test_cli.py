@@ -1,10 +1,14 @@
 import importlib
 import runpy
 import sys
-from subprocess import check_output
+from pathlib import Path
+from subprocess import check_output, run
 
 import pytest
+from pypdf import PdfWriter
 from pypdf import __version__ as pypdf_version
+from pypdf.errors import FileNotDecryptedError
+from typer.core import TyperGroup
 
 from .conftest import run_cli
 
@@ -48,3 +52,66 @@ def test_importing_main_module_does_not_run_the_cli(
     importlib.import_module("pdfly.__main__")
 
     assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["extract-text", "extract-links", "pagemeta", "rotate", "cat"],
+)
+def test_password_protected_pdf_shows_hint_instead_of_traceback(
+    tmp_path: Path, command: str
+) -> None:
+    writer = PdfWriter()
+    writer.add_blank_page(100, 100)
+    writer.encrypt("secret")
+    pdf = tmp_path / "protected.pdf"
+    with pdf.open("wb") as fh:
+        writer.write(fh)
+    out = str(tmp_path / "out.pdf")
+    arguments = {
+        "pagemeta": ["0"],
+        "rotate": ["90", "-o", out],
+        "cat": ["-o", out],
+    }
+
+    result = run(  # noqa: S603
+        [
+            sys.executable,
+            "-m",
+            "pdfly",
+            command,
+            str(pdf),
+            *arguments.get(command, []),
+        ],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert "password protected" in result.stderr
+    assert "pdfly decrypt" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_password_protected_pdf_hint_is_shown_for_a_wrapped_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def invoke(*_args: object) -> None:
+        raise RuntimeError("wrapped") from FileNotDecryptedError("locked")
+
+    monkeypatch.setattr(TyperGroup, "invoke", invoke)
+
+    assert run_cli(["version"]) == 1
+    assert "password protected" in capsys.readouterr().err
+
+
+def test_other_errors_are_not_swallowed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def invoke(*_args: object) -> None:
+        raise ValueError("unrelated") from KeyError("inner")
+
+    monkeypatch.setattr(TyperGroup, "invoke", invoke)
+
+    with pytest.raises(ValueError, match="unrelated"):
+        run_cli(["version"])
