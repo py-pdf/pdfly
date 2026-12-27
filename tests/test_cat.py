@@ -429,6 +429,33 @@ def test_rm_keeps_bookmarks_on_their_pages(tmp_path: Path) -> None:
     assert kept == expected
 
 
+def test_failing_input_leaves_output_unchanged(tmp_path: Path) -> None:
+    out = tmp_path / "out.pdf"
+    out.write_bytes(b"old")
+    not_a_pdf = tmp_path / "not-a-pdf.pdf"
+    not_a_pdf.write_text("This is not a PDF")
+
+    with pytest.raises(RuntimeError, match="Error while reading"):
+        run_cli(
+            [
+                "cat",
+                "-o",
+                str(out),
+                str(RESOURCES_ROOT / "input8.pdf"),
+                str(not_a_pdf),
+            ]
+        )
+
+    assert out.read_bytes() == b"old"
+
+
+def test_unwritable_output_is_not_a_read_error(tmp_path: Path) -> None:
+    out = tmp_path / "missing-dir" / "out.pdf"
+
+    with pytest.raises(FileNotFoundError):
+        run_cli(["cat", "-o", str(out), str(RESOURCES_ROOT / "input8.pdf")])
+
+
 def test_cat_invalid_pdf(tmp_path: Path) -> None:
     not_a_pdf = tmp_path / "not-a-pdf.pdf"
     not_a_pdf.write_text("This is not a PDF")
