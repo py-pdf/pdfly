@@ -107,9 +107,13 @@ def _sign_pdf_contents(
                 pkcs_file.read(),
                 (p12_password.encode() if p12_password is not None else None),
             )
+        if key is None or cert is None:
+            raise typer.BadParameter(
+                f"{p12} must contain a private key and its certificate."
+            )
         pdf.sign(
             key=key,
-            cert=cert,  # type: ignore
+            cert=cert,
             extra_certs=extra_certs,
             hashalgo=hashalgo,
             signing_time=sign_time,
@@ -139,7 +143,7 @@ def _sign_pdf_contents(
         signer,
         content_to_sign,
         key,
-        cert,  # type: ignore
+        cert,
         extra_certs,
         hashalgo,
         sign_time,
