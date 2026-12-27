@@ -13,7 +13,11 @@ $ pdfly extract-text --help
 │ *    pdf      <file>  [required]                                             │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --help        <bool>  Show this message and exit.                            │
+│ --output-pattern  -o      <str>   Write the text to this file instead of     │
+│                                   printing it. If the name contains "{}",    │
+│                                   every page gets its own file and "{}" is   │
+│                                   replaced by the page index, e.g. 0000.     │
+│ --help                    <bool>  Show this message and exit.                │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
 ```
@@ -27,4 +31,16 @@ pdfly cat document.pdf 9 -o page.pdf
 
 pdfly extract-text page.pdf
 
+```
+
+Write the text of `document.pdf` to `document.txt`. An existing file is overwritten.
+
+```
+pdfly extract-text document.pdf -o document.txt
+```
+
+Write the text of every page to its own file: `page-0000.txt`, `page-0001.txt` and so on.
+
+```
+pdfly extract-text document.pdf -o "page-{}.txt"
 ```
