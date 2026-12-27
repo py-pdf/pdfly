@@ -404,6 +404,70 @@ def get_bookmark_pages(path: Path) -> list[tuple[str, int | None]]:
     return bookmarks
 
 
+@pytest.mark.parametrize(
+    ("sample", "page_ranges", "expected_annotations"),
+    [
+        pytest.param(
+            "012-libreoffice-form/libreoffice-form.pdf",
+            ["0", "0", "0"],
+            [9, 9, 9],
+            id="form-fields",
+        ),
+        pytest.param(
+            "014-outlines/mistitled_outlines_example.pdf",
+            ["1", "0", "2", "0", "3"],
+            [0, 9, 0, 9, 0],
+            id="links",
+        ),
+    ],
+)
+def test_cat_keeps_annotations_of_repeated_pages(
+    tmp_path: Path,
+    sample: str,
+    page_ranges: list[str],
+    expected_annotations: list[int],
+) -> None:
+    """Every copy of a repeated page keeps its links and form fields."""
+    input_pdf = PROJECT_ROOT / "sample-files" / sample
+    output_pdf = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        ["cat", "-o", str(output_pdf), str(input_pdf), *page_ranges]
+    )
+
+    assert exit_code == 0
+    pages = PdfReader(output_pdf).pages
+    input_pages = PdfReader(input_pdf).pages
+    assert [page.extract_text() for page in pages] == [
+        input_pages[int(page_num)].extract_text() for page_num in page_ranges
+    ]
+    assert [
+        len(page.annotations or []) for page in pages
+    ] == expected_annotations
+
+
+def test_cat_keeps_bookmarks_if_pages_are_repeated(tmp_path: Path) -> None:
+    """Bookmarks are kept once and point to the first copy of their page."""
+    input_pdf = (
+        PROJECT_ROOT
+        / "sample-files/014-outlines/mistitled_outlines_example.pdf"
+    )
+    output_pdf = tmp_path / "out.pdf"
+    # Page 1 is repeated, so the pages after it move back one page
+    new_pages = {1: 1, 2: 3, 3: 4}
+
+    exit_code = run_cli(
+        ["cat", "-o", str(output_pdf), str(input_pdf), "0", "1", "1", "2:"]
+    )
+
+    assert exit_code == 0
+    assert get_bookmark_pages(output_pdf) == [
+        (title, new_pages[page])
+        for title, page in get_bookmark_pages(input_pdf)
+        if page is not None
+    ]
+
+
 def test_rm_keeps_bookmarks_on_their_pages(tmp_path: Path) -> None:
     input_pdf = (
         PROJECT_ROOT
