@@ -40,20 +40,19 @@ $ pdfly rm --help
  Examples
      pdfly rm -o output.pdf document.pdf 2:5
 
-         Remove pages 2 to 4 from document.pdf, producing output.pdf.
+         Remove the 3rd through 5th pages of document.pdf, producing output.pdf.
 
-     pdfly rm document.pdf -- -1
+     pdfly rm -o output.pdf document.pdf -- -1
 
-         Removes the last page from document.pdf, modifying the original file.
+         Remove the last page of document.pdf, producing output.pdf.
 
-     pdfly rm document.pdf :-1
+     pdfly rm -o output.pdf document.pdf :-1
 
-         Removes all pages except the last one from document.pdf, modifying the original file.
+         Save only the last page of document.pdf to output.pdf.
 
-     pdfly rm report.pdf :6 7:
+     pdfly rm -o output.pdf report.pdf :6 7:
 
-         Remove all pages except page seven from report.pdf,
-         producing a single-page report.pdf.
+         Save only the 7th page of report.pdf to output.pdf.
 
 ╭─ Arguments ─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ *    filename         <file>       [required]                                                           │
@@ -68,16 +67,15 @@ $ pdfly rm --help
 
 ## Examples
 
-Remove the 5th page of `document.pdf`, modifying the original file.
+Remove the 5th page of `document.pdf`, producing `output.pdf`.
 
 ```
-pdfly rm document.pdf 4
-
+pdfly rm -o output.pdf document.pdf 4
 ```
 
-Remove the first and last page of `document.pdf`, producing `output.pdf`.
+Remove the first and last pages of `document.pdf` and save the remaining pages to `output.pdf`.
+Use `--` before the page numbers so the command treats `-1` as the last page.
 
 ```
-pdfly rm -o output.pdf document.pdf 1:-1
-
+pdfly rm -o output.pdf document.pdf -- 0 -1
 ```
