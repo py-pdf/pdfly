@@ -3,8 +3,8 @@ revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
-    "python_full_version >= '3.13' and python_full_version < '3.15' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.15' and platform_python_implementation == 'PyPy'",
+    "python_full_version >= '3.13' and python_full_version < '3.15' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.13' and python_full_version < '3.15' and platform_python_implementation == 'PyPy'",
     "python_full_version < '3.13'",
 ]
@@ -1579,7 +1579,7 @@ requires-dist = [
     { name = "endesive", specifier = ">=3.0.3,<4" },
     { name = "fpdf2", specifier = ">=2.8.2" },
     { name = "pillow" },
-    { name = "pydantic" },
+    { name = "pydantic", specifier = ">=2" },
     { name = "pypdf", extras = ["full"], specifier = ">=6.6.0" },
     { name = "requests", specifier = ">=2.32.5" },
     { name = "rich" },

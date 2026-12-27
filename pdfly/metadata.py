@@ -164,7 +164,7 @@ def main(pdf: Path, output: OutputOptions) -> None:
             meta.title = info.title
 
     if output == OutputOptions.json:
-        print(meta.json())
+        print(meta.model_dump_json())
     else:
         from rich.console import Console
         from rich.table import Table

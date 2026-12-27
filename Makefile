@@ -33,7 +33,7 @@ clean:
 lint:
 	ruff format .
 	ruff check --fix --unsafe-fixes .
-	mypy pdfly/ tests/
+	mypy
 
 test:
 	pytest tests --cov --cov-report term-missing -vv --cov-report html --durations=3 --timeout=30

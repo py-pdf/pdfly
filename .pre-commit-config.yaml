@@ -34,7 +34,7 @@ repos:
         - "endesive"
         - "fpdf2"
         - "pillow"
-        - "pydantic>=1.10.4"
+        - "pydantic>=2"
         - "pypdf[full]"
         - "rich"
         - "typer>=0.18.0"
