@@ -549,7 +549,25 @@ def x2pdf(
             writable=True,
         ),
     ],
+    layout: Annotated[
+        str | None,
+        typer.Option(
+            "--layout",
+            help=(
+                "Arrange pages in a COLSxROWS grid per output page,"
+                " e.g. 2x2, 3x3, 1x2, 2x1."
+            ),
+        ),
+    ] = None,
 ) -> None:
-    exit_code = pdfly.x2pdf.main(x, output)
+    parsed_layout: tuple[int, int] | None = None
+    if layout is not None:
+        try:
+            parsed_layout = pdfly.x2pdf.parse_layout(layout)
+        except ValueError as error:
+            raise typer.BadParameter(
+                str(error), param_hint="'--layout'"
+            ) from error
+    exit_code = pdfly.x2pdf.main(x, output, layout=parsed_layout)
     if exit_code:
         raise typer.Exit(code=exit_code)
