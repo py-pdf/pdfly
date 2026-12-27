@@ -75,9 +75,9 @@ pdfly rm document.pdf 4
 
 ```
 
-Remove the first and last page of `document.pdf`, producing `output.pdf`.
+Remove the first and last pages of `document.pdf` and save the remaining pages to `output.pdf`.
+Use `--` before the page numbers so the command treats `-1` as the last page.
 
 ```
-pdfly rm -o output.pdf document.pdf 1:-1
-
+pdfly rm -o output.pdf document.pdf -- 0 -1
 ```
