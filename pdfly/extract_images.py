@@ -26,6 +26,7 @@ symbol -- must be used to separate them from the command line options.
 
 """
 
+import sys
 from pathlib import Path
 
 from pypdf import PageRange, PdfReader
@@ -48,8 +49,15 @@ def main(
                 if output_dir is None
                 else output_dir / file_name
             )
+            data = image_file_object.data
+            if data is None:
+                print(
+                    f"Skipped {file_name}: pypdf could not read its data.",
+                    file=sys.stderr,
+                )
+                continue
             with open(path, "wb") as fp:
-                fp.write(image_file_object.data)
+                fp.write(data)
             extracted_images.append(str(path))
 
     if len(extracted_images) == 0:
