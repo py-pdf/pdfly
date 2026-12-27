@@ -298,13 +298,32 @@ def extract_text(
             resolve_path=True,
         ),
     ],
+    output_pattern: Annotated[
+        str | None,
+        typer.Option(
+            "--output-pattern",
+            "-o",
+            help="Write the text to this file instead of printing it. "
+            'If the name contains "{}", every page gets its own file and '
+            '"{}" is replaced by the page index, e.g. 0000.',
+        ),
+    ] = None,
 ) -> None:
     """Extract text from a PDF file."""
     from pypdf import PdfReader
 
     reader = PdfReader(str(pdf))
-    for page in reader.pages:
-        typer.echo(page.extract_text())
+    if not output_pattern:
+        for page in reader.pages:
+            typer.echo(page.extract_text())
+    elif "{}" in output_pattern:
+        for page_index, page in enumerate(reader.pages):
+            # Same page numbers as in the file names of extract-images
+            path = Path(output_pattern.replace("{}", f"{page_index:04d}"))
+            path.write_text(page.extract_text() + "\n", encoding="utf-8")
+    else:
+        text = "".join(page.extract_text() + "\n" for page in reader.pages)
+        Path(output_pattern).write_text(text, encoding="utf-8")
 
 
 @entry_point.command(name="meta", help=pdfly.metadata.__doc__)
