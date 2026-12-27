@@ -68,6 +68,34 @@ def test_extract_annotations_links_and_notes(
     assert note["/Contents"] == "A note"
 
 
+def test_extract_annotations_internal_links(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """
+    The target page of an internal link is exported as its page index.
+
+    The pages link to each other, so exporting the target pages with their
+    annotations would lead back to the first page.
+    """
+    pdf = FPDF()
+    pdf.set_font("helvetica")
+    for target_page in (2, 1):
+        pdf.add_page()
+        pdf.cell(text="Link", link=pdf.add_link(page=target_page))
+    input_pdf = tmp_path / "in.pdf"
+    pdf.output(input_pdf)
+
+    exit_code = run_cli(["extract-annotations", str(input_pdf)])
+
+    captured = capsys.readouterr()
+    assert exit_code == 0, captured.err
+    annotations = json.loads(captured.out)
+    assert [(a["page_index"], a["/Dest"][0]) for a in annotations] == [
+        (0, {"page_index": 1}),
+        (1, {"page_index": 0}),
+    ]
+
+
 def test_extract_annotations_without_annotations(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
@@ -105,7 +133,7 @@ def test_to_python_converts_pypdf_objects() -> None:
         }
     )
 
-    result = _to_python(obj)
+    result = _to_python(obj, page_indices={})
 
     assert result == {
         "/Bool": True,

@@ -4,6 +4,8 @@ Extract the annotations of a PDF document as JSON. Every annotation is exported 
 
 Appearance streams (`/AP`) and the references back to the page and the parent annotation (`/P`, `/Parent`, `/Popup`) are not part of the output.
 
+If an annotation refers to a page, for example a link inside of the document, the page is exported as `{"page_index": 1}`.
+
 ## Usage
 
 ```
