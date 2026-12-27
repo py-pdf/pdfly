@@ -152,6 +152,11 @@ max-line-length = 120
 [tool.ruff.lint.mccabe]
 max-complexity = 20  # Recommended: 10
 
+# Sphinx versions for older Pythons need a docutils version with known
+# vulnerabilities (CVE-2026-144963, CVE-2026-144966)
+[tool.uv.dependency-groups]
+docs = { requires-python = ">=3.13" }
+
 [tool.uv.build-backend]
 module-root = ""
 
