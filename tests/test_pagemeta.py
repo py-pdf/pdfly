@@ -134,3 +134,89 @@ def test_landscape_page_format(
 ) -> None:
     """The format lookup recognizes landscape paper sizes."""
     assert find_known_format(width, height) == expected
+
+
+def write_blank_pdf(path: Path, num_pages: int) -> Path:
+    """Write a PDF whose page i is 100 + i points wide."""
+    writer = PdfWriter()
+    for i in range(num_pages):
+        writer.add_blank_page(100 + i, 200)
+    writer.write(path)
+    return path
+
+
+@pytest.mark.parametrize(
+    ("num_pages", "page_index", "page_count", "options"),
+    [
+        pytest.param(1, "1", "1 page", [], id="one-page"),
+        pytest.param(3, "3", "3 pages", [], id="first-invalid"),
+        pytest.param(3, "7", "3 pages", [], id="far"),
+        pytest.param(0, "0", "0 pages", [], id="empty-pdf"),
+        pytest.param(3, "-4", "3 pages", [], id="first-invalid-negative"),
+        pytest.param(3, "-9", "3 pages", [], id="far-negative"),
+        pytest.param(3, "7", "3 pages", ["-o", "json"], id="json"),
+    ],
+)
+def test_pagemeta_page_index_out_of_range(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    num_pages: int,
+    page_index: str,
+    page_count: str,
+    options: list[str],
+) -> None:
+    pdf = write_blank_pdf(tmp_path / "in.pdf", num_pages)
+
+    exit_code = run_cli(["pagemeta", str(pdf), *options, "--", page_index])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert not captured.out
+    assert captured.err == (
+        f"Error: page index {page_index} is out of range. The PDF has"
+        f" {page_count}, and indexes start at 0.\n"
+    )
+    assert "Traceback" not in captured.err
+
+
+@pytest.mark.parametrize(
+    ("page_index", "width"),
+    [
+        pytest.param("2", 102, id="last"),
+        pytest.param("-1", 102, id="negative-last"),
+        pytest.param("-3", 100, id="negative-first"),
+    ],
+)
+def test_pagemeta_page_index_in_range(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    page_index: str,
+    width: int,
+) -> None:
+    monkeypatch.setenv("COLUMNS", "120")
+    pdf = write_blank_pdf(tmp_path / "in.pdf", 3)
+
+    exit_code = run_cli(["pagemeta", str(pdf), "--", page_index])
+
+    captured = capsys.readouterr()
+    assert exit_code == 0, captured.err
+    assert not captured.err
+    assert f"width={width:.2f} x height=200.00" in captured.out
+
+
+def test_pagemeta_password_protected_pdf_with_page_index_out_of_range(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    writer = PdfWriter()
+    writer.add_blank_page(100, 100)
+    writer.encrypt("secret")
+    pdf = tmp_path / "protected.pdf"
+    writer.write(pdf)
+
+    exit_code = run_cli(["pagemeta", str(pdf), "5"])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "password protected" in captured.err
+    assert "out of range" not in captured.err
