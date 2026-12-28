@@ -13,25 +13,11 @@ from .conftest import (
 )
 
 
-def test_rotate_fewer_args(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
-) -> None:
-    with chdir(tmp_path):
-        exit_code = run_cli(
-            [
-                "rotate",
-            ]
-        )
-    assert exit_code == 2
-    captured = capsys.readouterr()
-    assert "Missing argument" in captured.err
-
-
-def test_rotate_extra_args(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
-) -> None:
-    with chdir(tmp_path):
-        exit_code = run_cli(
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        pytest.param(["rotate"], "Missing argument", id="no-arguments"),
+        pytest.param(
             [
                 "rotate",
                 "-o",
@@ -40,11 +26,24 @@ def test_rotate_extra_args(
                 "37",
                 "extra 1",
                 "extra 2",
-            ]
-        )
+            ],
+            "unexpected extra argument",
+            id="extra-arguments",
+        ),
+    ],
+)
+def test_rotate_wrong_number_of_args(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    args: list[str],
+    message: str,
+) -> None:
+    """Rotate rejects missing and unexpected arguments."""
+    with chdir(tmp_path):
+        exit_code = run_cli(args)
+
     assert exit_code == 2
-    captured = capsys.readouterr()
-    assert "unexpected extra argument" in captured.err
+    assert message in capsys.readouterr().err
 
 
 def get_page_rotations(fname: str) -> list[int]:
@@ -61,57 +60,50 @@ def diff_rotations(
     return diffs
 
 
-def test_rotate_default(tmp_path: Path) -> None:
-    in_fname = str(RESOURCES_ROOT / "input8.pdf")
-    out_fname = "output8.pdf"
-    degrees = 90
-
-    with chdir(tmp_path):
-        print(f"{tmp_path=}")
-        exit_code = run_cli(
-            [
-                "rotate",
-                "-o",
-                out_fname,
-                in_fname,
-                str(degrees),
-            ]
-        )
-        in_rotations = get_page_rotations(in_fname)
-        out_rotations = get_page_rotations(out_fname)
-
-    assert exit_code == 0
-
-    assert not any(diff_rotations(in_rotations, out_rotations, degrees))
-
-
 @pytest.mark.parametrize(
-    # NB "slice" can not be specified as the empty string
-    ("degrees", "slice", "expected_diff"),
+    ("degrees", "page_range", "expected_diff"),
     [
-        (90, ":", [90, 90, 90, 90, 90, 90, 90, 90]),  # every page
-        (90, "::2", [90, 0, 90, 0, 90, 0, 90, 0]),  # every other, even index
-        (90, "1::2", [0, 90, 0, 90, 0, 90, 0, 90]),  # every other, odd index
-        (90, ":2", [90, 90, 0, 0, 0, 0, 0, 0]),  # first 2
-        (
+        pytest.param(
+            90, [], [90, 90, 90, 90, 90, 90, 90, 90], id="no-page-range"
+        ),
+        pytest.param(
+            90, [":"], [90, 90, 90, 90, 90, 90, 90, 90], id="every-page"
+        ),
+        pytest.param(
+            90, ["::2"], [90, 0, 90, 0, 90, 0, 90, 0], id="even-page-indices"
+        ),
+        pytest.param(
+            90, ["1::2"], [0, 90, 0, 90, 0, 90, 0, 90], id="odd-page-indices"
+        ),
+        pytest.param(
+            90, [":2"], [90, 90, 0, 0, 0, 0, 0, 0], id="first-two-pages"
+        ),
+        pytest.param(
             -90,
-            ":",
+            [":"],
             [-90, -90, -90, -90, -90, -90, -90, -90],
-        ),  # negative degrees works
-        (
+            id="negative-degrees",
+        ),
+        pytest.param(
             -720,
-            ":",
+            [":"],
             [-720, -720, -720, -720, -720, -720, -720, -720],
-        ),  # |degrees| > 360 is also supported
+            id="more-than-360-degrees",
+        ),
     ],
 )
 def test_rotate_slices(
     capsys: pytest.CaptureFixture[str],
     tmp_path: Path,
     degrees: int,
-    slice: str,
+    page_range: list[str],
     expected_diff: list[int],
 ) -> None:
+    """
+    Rotate turns the pages in the page range, or all pages without one.
+
+    Negative angles and angles of more than 360 degrees are supported.
+    """
     in_fname = str(RESOURCES_ROOT / "input8.pdf")
     out_fname = "output.pdf"
     with chdir(tmp_path):
@@ -122,7 +114,7 @@ def test_rotate_slices(
             f"{in_fname}",
             "--",  # end options, so negative degree values work
             f"{degrees}",
-            f"{slice}",
+            *page_range,
         ]
         exit_code = run_cli(args)
         captured = capsys.readouterr()
@@ -138,6 +130,11 @@ def test_rotate_slices(
 def test_rotate_invalid_pdf(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """
+    Rotate names the input file in the error if it is not a PDF.
+
+    No output file is created.
+    """
     not_a_pdf = tmp_path / "not-a-pdf.pdf"
     not_a_pdf.write_text("This is not a PDF")
 

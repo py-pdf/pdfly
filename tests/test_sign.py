@@ -21,24 +21,38 @@ from pdfly.sign import is_signature
 from .conftest import RESOURCES_ROOT, plain, run_cli
 
 
-def test_sign_missing_certificate_key_option(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        pytest.param(["-o", "out.pdf"], "Missing option", id="no-certificate"),
+        pytest.param(
+            ["--p12", str(RESOURCES_ROOT / "signing-certificate.p12")],
+            "One of the options --output or --in-place is required",
+            id="neither-output-nor-in-place",
+        ),
+    ],
+)
+def test_sign_missing_options(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    options: list[str],
+    message: str,
 ) -> None:
-    # Act
+    """Sign requires a certificate and either --output or --in-place."""
     with chdir(tmp_path):
         exit_code = run_cli(
-            ["sign", str(RESOURCES_ROOT / "input8.pdf"), "-o", "out.pdf"]
+            ["sign", str(RESOURCES_ROOT / "input8.pdf"), *options]
         )
-    captured = capsys.readouterr()
 
-    # Assert
     assert exit_code == 2
-    assert "Missing option" in captured.err
+    assert message in plain(capsys.readouterr().err)
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_sign_already_signed_pdf(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """Sign refuses to sign a PDF that is already signed."""
     # Act
     with chdir(tmp_path):
         exit_code = run_cli(
@@ -60,57 +74,31 @@ def test_sign_already_signed_pdf(
     assert "already signed" in captured.err
 
 
+@pytest.mark.parametrize(
+    ("options", "signed_pdf"),
+    [
+        pytest.param(["-o", "out.pdf"], "out.pdf", id="output"),
+        pytest.param(["--in-place"], "in.pdf", id="in-place"),
+    ],
+)
 def test_sign_pkcs12(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    options: list[str],
+    signed_pdf: str,
 ) -> None:
-    # Act
-    with chdir(tmp_path):
-        exit_code = run_cli(
-            [
-                "sign",
-                str(RESOURCES_ROOT / "input8.pdf"),
-                "-o",
-                "out.pdf",
-                "--p12",
-                str(RESOURCES_ROOT / "signing-certificate.p12"),
-                "--p12-password",
-                "fpdf2",
-            ]
-        )
-    captured = capsys.readouterr()
-
-    # Assert
-    assert exit_code == 0
-    assert not captured.err
-
-    outpdf = tmp_path / "out.pdf"
-    certificate = RESOURCES_ROOT / "signing-certificate.crt"
-    results = PDFVerifier(
-        outpdf.read_bytes(), [certificate.read_bytes()]
-    ).verify_all_signatures()
-    assert len(results) == 1
-    for result in results:
-        assert result.signatureok
-        assert result.hashok
-        assert result.certok
-
-
-def test_sign_pkcs12_in_place(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
-) -> None:
+    """Sign adds a valid signature to a new file or to the input file."""
     # Arrange
-    input8pdf = RESOURCES_ROOT / "input8.pdf"
-    outpdf = tmp_path / "out.pdf"
-
-    outpdf.write_bytes(input8pdf.read_bytes())
+    input_pdf = tmp_path / "in.pdf"
+    input_pdf.write_bytes((RESOURCES_ROOT / "input8.pdf").read_bytes())
 
     # Act
     with chdir(tmp_path):
         exit_code = run_cli(
             [
                 "sign",
-                "out.pdf",
-                "--in-place",
+                "in.pdf",
+                *options,
                 "--p12",
                 str(RESOURCES_ROOT / "signing-certificate.p12"),
                 "--p12-password",
@@ -125,34 +113,13 @@ def test_sign_pkcs12_in_place(
 
     certificate = RESOURCES_ROOT / "signing-certificate.crt"
     results = PDFVerifier(
-        outpdf.read_bytes(), [certificate.read_bytes()]
+        (tmp_path / signed_pdf).read_bytes(), [certificate.read_bytes()]
     ).verify_all_signatures()
     assert len(results) == 1
     for result in results:
         assert result.signatureok
         assert result.hashok
         assert result.certok
-
-
-def test_sign_requires_output_or_in_place(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
-) -> None:
-    with chdir(tmp_path):
-        exit_code = run_cli(
-            [
-                "sign",
-                str(RESOURCES_ROOT / "input8.pdf"),
-                "--p12",
-                str(RESOURCES_ROOT / "signing-certificate.p12"),
-            ]
-        )
-    captured = capsys.readouterr()
-
-    assert exit_code == 2
-    assert "One of the options --output or --in-place is required" in plain(
-        captured.err
-    )
-    assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize(
@@ -204,7 +171,7 @@ def test_sign_incomplete_p12(
 @pytest.mark.parametrize(
     ("annotation", "expected"),
     [
-        (
+        pytest.param(
             DictionaryObject(
                 {
                     NameObject("/Subtype"): NameObject("/Widget"),
@@ -212,8 +179,9 @@ def test_sign_incomplete_p12(
                 }
             ),
             True,
+            id="signature-field",
         ),
-        (
+        pytest.param(
             DictionaryObject(
                 {
                     NameObject("/Subtype"): NameObject("/Widget"),
@@ -221,15 +189,17 @@ def test_sign_incomplete_p12(
                 }
             ),
             False,
+            id="text-field",
         ),
-        (
+        pytest.param(
             DictionaryObject({NameObject("/Subtype"): NameObject("/Link")}),
             False,
+            id="link",
         ),
-        (ArrayObject(), False),
-        # What pypdf resolves a reference to a missing object to:
-        (NullObject(), False),
+        pytest.param(ArrayObject(), False, id="array"),
+        pytest.param(NullObject(), False, id="reference-to-missing-object"),
     ],
 )
 def test_is_signature(annotation: PdfObject, expected: bool) -> None:
+    """Only form fields of the signature type are recognized as signatures."""
     assert is_signature(annotation) is expected

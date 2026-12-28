@@ -1,4 +1,3 @@
-import os.path
 from contextlib import chdir
 from pathlib import Path
 
@@ -8,41 +7,40 @@ from pypdf import PdfReader
 from .conftest import RESOURCES_ROOT, run_cli
 
 
-def test_up2_fewer_args(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        pytest.param(
+            ["2-up", str(RESOURCES_ROOT / "box.pdf")],
+            "Missing argument",
+            id="missing-output",
+        ),
+        pytest.param(
+            ["2-up", str(RESOURCES_ROOT / "box.pdf"), "out.pdf", "out2.pdf"],
+            "unexpected extra argument",
+            id="extra-argument",
+        ),
+    ],
+)
+def test_up2_wrong_number_of_args(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    args: list[str],
+    message: str,
 ) -> None:
+    """2-up rejects a wrong number of arguments without creating any file."""
     with chdir(tmp_path):
-        exit_code = run_cli(["2-up", str(RESOURCES_ROOT / "box.pdf")])
-    assert exit_code == 2
-    captured = capsys.readouterr()
-    assert "Missing argument" in captured.err
-
-
-def test_up2_extra_args(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
-) -> None:
-    with chdir(tmp_path):
-        exit_code = run_cli(
-            [
-                "2-up",
-                str(RESOURCES_ROOT / "box.pdf"),
-                "./out.pdf",
-                "./out2.pdf",
-            ]
-        )
+        exit_code = run_cli(args)
 
     assert exit_code == 2
-    captured = capsys.readouterr()
-    assert "unexpected extra argument" in captured.err
-
-    with chdir(tmp_path):
-        assert not os.path.exists("out.pdf"), "'out.pdf' should not exist."
-        assert not os.path.exists("out2.pdf"), "'out2.pdf' should not exist."
+    assert message in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_up2_8page_file(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """2-up puts two pages side by side on a page of twice the width."""
     pdf_file = str(RESOURCES_ROOT / "input8.pdf")
     out_file_name = "out.pdf"
 
@@ -76,10 +74,14 @@ def test_up2_8page_file(
     assert out_height == in_height
 
 
-# Fix issue #218
 def test_up2_odd_page_number(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """
+    2-up supports files with an odd number of pages.
+
+    This is a regression test for issue #218.
+    """
     pdf_file = "sample-files/026-latex-multicolumn/multicolumn.pdf"
     out_file_path = tmp_path / "out.pdf"
 
