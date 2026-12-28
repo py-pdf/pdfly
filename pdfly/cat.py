@@ -2,7 +2,8 @@
 Concatenate pages from PDF files into a single PDF file.
 
 Page ranges refer to the previously-named file.
-A file not followed by a page range means all the pages of the file.
+Files without a page range use --default-range if specified, or all pages
+otherwise.
 
 PAGE RANGES are like Python slices.
 
@@ -61,10 +62,12 @@ def main(
     verbose: bool,
     inverted_page_selection: bool = False,
     password: str | None = None,
+    *,
+    default_range: PageRange | None = None,
 ) -> None:
     console = Console()
     filename_page_ranges = parse_filepaths_and_pagerange_args(
-        console, filename, fn_pgrgs
+        console, filename, fn_pgrgs, default_range=default_range
     )
     # Without an output file, the PDF is written to standard output.
     # pypdf needs to seek in the stream it writes to, and stdout can be a pipe,
@@ -163,13 +166,15 @@ def append_pages(
 
 def group_page_ranges_by_file(
     args: list[str],
+    *,
+    default_range: PageRange | None = None,
 ) -> list[tuple[str, list[PageRange]]]:
     """
     Group the page ranges with the filename that precedes them.
 
-    The first argument must be a filename. A filename that is not followed by
-    a page range stands for all pages of the file. A file that is named twice
-    forms two groups.
+    The first argument must be a filename. A filename without a page range
+    uses the default range, which selects all pages unless overridden. A file
+    that is named twice forms two groups.
     """
     groups: list[tuple[str, list[PageRange]]] = []
     for arg in args:
@@ -177,18 +182,25 @@ def group_page_ranges_by_file(
             groups[-1][1].append(PageRange(arg))
         else:
             groups.append((arg, []))
+    fallback = PageRange(":") if default_range is None else default_range
     return [
-        (filename, page_ranges or [PageRange(":")])
+        (filename, page_ranges or [fallback])
         for filename, page_ranges in groups
     ]
 
 
 def parse_filepaths_and_pagerange_args(
-    console: Console, filename: Path, fn_pgrgs: list[str] | None
+    console: Console,
+    filename: Path,
+    fn_pgrgs: list[str] | None,
+    *,
+    default_range: PageRange | None = None,
 ) -> list[tuple[Path, list[PageRange]]]:
     fn_pgrgs_l = [str(filename), *(fn_pgrgs or [])]
     filename_page_ranges, invalid_filepaths = [], []
-    for filepath, page_ranges in group_page_ranges_by_file(fn_pgrgs_l):
+    for filepath, page_ranges in group_page_ranges_by_file(
+        fn_pgrgs_l, default_range=default_range
+    ):
         if Path(filepath).is_file():
             filename_page_ranges.append((Path(filepath), page_ranges))
         else:

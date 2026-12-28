@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## Unreleased
+
+### New Features (ENH)
+- Add `cat --default-range` to select the same pages from multiple PDFs (#199)
+
 ## Version 0.8.0, 2026-12-27
 
 ### New Features (ENH)

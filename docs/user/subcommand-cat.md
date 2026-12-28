@@ -14,7 +14,8 @@ $ pdfly cat --help
  Concatenate pages from PDF files into a single PDF file.
 
  Page ranges refer to the previously-named file.
- A file not followed by a page range means all the pages of the file.
+ Files without a page range use --default-range if specified, or all pages
+ otherwise.
 
  PAGE RANGES are like Python slices.
 
@@ -57,13 +58,17 @@ $ pdfly cat --help
 │      fn_pgrgs...      <list[str]>  filenames and/or page ranges              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --output    -o                  <path>  Output file. If omitted, the PDF is  │
-│                                         written to standard output.          │
-│ --password                      <str>   Document's user or owner password.   │
-│ --verbose       --no-verbose    <bool>  show page ranges as they are being   │
-│                                         read                                 │
-│                                         [default: no-verbose]                │
-│ --help                          <bool>  Show this message and exit.          │
+│ --output         -o                  <path>  Output file. If omitted, the    │
+│                                              PDF is written to standard      │
+│                                              output.                         │
+│ --password                           <str>   Document's user or owner        │
+│                                              password.                       │
+│ --verbose            --no-verbose    <bool>  show page ranges as they are    │
+│                                              being read                      │
+│                                              [default: no-verbose]           │
+│ --default-range                      <str>   Page range for each input       │
+│                                              without an explicit range.      │
+│ --help                               <bool>  Show this message and exit.     │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -107,17 +112,31 @@ pdfly cat input1.pdf input2.pdf -o out.pdf
 
 ### Apply a page range to multiple files
 
-A page range applies only to the filename immediately before it. Repeat the
-range after every file to select the same pages from each input:
+Use `--default-range` to select the same pages from each input. For example,
+in a shell that expands wildcards, select the first page of every matching PDF
+with:
 
 ```
-pdfly cat -o output.pdf 1.pdf 0:1 2.pdf 0:1 3.pdf 0:1
+pdfly cat --default-range 0:1 -o output.pdf chapter*.pdf
 ```
 
-When `*.pdf` expands to several files, a single trailing `0:1`
-applies only to the last expanded filename. Put `0:1` after each filename when
-the first page of every matching PDF is wanted. A file without a following
-range contributes all of its pages.
+In PowerShell, pass the matching filenames as an array:
+
+```powershell
+$inputs = Get-ChildItem -File chapter*.pdf | Select-Object -ExpandProperty FullName
+pdfly cat --default-range 0:1 -o output.pdf $inputs
+```
+
+An explicit range after a filename overrides the default for that file. This
+command takes the first page of `1.pdf` and `3.pdf`, and all pages of `2.pdf`:
+
+```
+pdfly cat --default-range 0:1 -o output.pdf 1.pdf 2.pdf : 3.pdf
+```
+
+Without `--default-range`, a file without a following range contributes all
+its pages. When a wildcard expands to several filenames, a single trailing
+range applies only to the last expanded filename.
 
 ### Write the result to standard output
 
