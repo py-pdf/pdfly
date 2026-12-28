@@ -71,8 +71,9 @@ def main(
     )
     # Without an output file, the PDF is written to standard output.
     # pypdf needs to seek in the stream it writes to, and stdout can be a pipe,
-    # so the PDF is first written to a buffer, then copied to stdout.
-    output_fh = open(output, "wb") if output else BytesIO()
+    # so the PDF is first written to a buffer, then copied out. The output file
+    # can also be one of the inputs, so it is only opened once all are read.
+    output_fh = BytesIO()
 
     writer = PdfWriter()
     in_fs = {}
@@ -123,19 +124,44 @@ def main(
                     for page_num in range(num_pages)
                     if page_num not in removed
                 ]
-            for page_num in selected_page_nums:
-                writer.add_page(reader.pages[page_num])
+            append_pages(writer, reader, selected_page_nums)
         writer.write(output_fh)
-        if isinstance(output_fh, BytesIO):
-            sys.stdout.flush()
-            sys.stdout.buffer.write(output_fh.getvalue())
-            sys.stdout.buffer.flush()
+        pdf_bytes = output_fh.getvalue()
     except Exception as error:
         raise RuntimeError(f"Error while reading {filename}") from error
     finally:
         output_fh.close()
+    if output:
+        Path(output).write_bytes(pdf_bytes)
+    else:
+        sys.stdout.flush()
+        sys.stdout.buffer.write(pdf_bytes)
+        sys.stdout.buffer.flush()
     # In 3.0, input files must stay open until output is written.
     # Not closing the in_fs because this script exits now.
+
+
+def append_pages(
+    writer: PdfWriter, reader: PdfReader, page_nums: list[int]
+) -> None:
+    """
+    Append the pages in the given order. Pages can be repeated.
+
+    If a page is repeated within a single call of PdfWriter.append(), only its
+    last copy keeps the links and form fields. So every page is appended once,
+    then the other copies are inserted at their positions.
+    """
+    offset = len(writer.pages)
+    # append, unlike add_page, also brings the form fields and bookmarks of
+    # the selected pages
+    writer.append(reader, pages=list(dict.fromkeys(page_nums)))
+    seen: set[int] = set()
+    for position, page_num in enumerate(page_nums, start=offset):
+        if page_num in seen:
+            writer.merge(
+                position, reader, pages=[page_num], import_outline=False
+            )
+        seen.add(page_num)
 
 
 def group_page_ranges_by_file(

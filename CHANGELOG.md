@@ -5,6 +5,43 @@
 ### New Features (ENH)
 - Add `cat --default-range` to select the same pages from multiple PDFs (#199)
 
+## Version 0.8.0, 2026-12-27
+
+### New Features (ENH)
+- Add extract-annotations command that exports annotations as JSON (#326)
+- Add --output-pattern option to extract-text to write the text to files (#229)
+
+### Bug Fixes (BUG)
+- Show a clear error for incomplete PKCS12 files in sign (#350)
+- Keep links and form fields of repeated pages in cat (#351)
+- Don't truncate the output of cat and rm before reading the inputs (#324)
+- Keep form fields and bookmarks in cat and rm (#325)
+- Recognize landscape paper sizes in pagemeta (#349)
+- Show a hint instead of a traceback for password-protected PDFs (#332)
+- Don't warn about reverse page ranges in cat and rm (#342)
+- Keep the first rectangle per page and URI in extract-links (#344)
+
+### Robustness (ROB)
+- Handle image data that pypdf could not read (#333)
+
+### Documentation (DOC)
+- Correct the example for removing the first and last pages (#343)
+- Clarify cat ranges for multiple files (#323)
+
+### Developer Experience (DEV)
+- Make the mypy checks stricter (#350)
+- Add AI usage rules and a review skill for agents (#345)
+- Test on macOS only with the latest Python version (#346)
+
+### Maintenance (MAINT)
+- Update dependencies (#348)
+- Update dependency uv_build to >=0.14,<0.15 (#335)
+- Update dependency docutils to v0.23.1 [SECURITY] (#337)
+- Update softprops/action-gh-release digest to b8fc24e (#336)
+- Update softprops/action-gh-release digest to 76df9a0 (#330)
+
+[Full Changelog](https://github.com/py-pdf/pdfly/compare/0.7.1...0.8.0)
+
 ## Version 0.7.1, 2026-12-06
 
 ### Bug Fixes (BUG)

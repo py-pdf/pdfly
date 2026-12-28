@@ -6,13 +6,9 @@ A: https://github.com/py-pdf/pdfly/issues/97
 """
 
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from pypdf import PdfReader, PdfWriter
 from pypdf.annotations import AnnotationDictionary
-
-if TYPE_CHECKING:
-    from pypdf.generic import ArrayObject
 
 
 # Check if an annotation is manipulable.
@@ -29,10 +25,7 @@ def main(input_pdf: Path, output_pdf: Path | None) -> None:
     output_pages = 0
     # Copy only the pages with annotations
     for page in input.pages:
-        if "/Annots" not in page:
-            continue
-        page_annots: ArrayObject = page["/Annots"]  # type: ignore[assignment]
-        if not any(is_manipulable(annot) for annot in page_annots):
+        if not any(is_manipulable(annot) for annot in page.annotations or []):
             continue
         output.add_page(page)
         output_pages += 1

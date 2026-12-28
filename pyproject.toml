@@ -14,7 +14,7 @@ maintainers = [
 ]
 description = "A pure-python CLI application to manipulate PDF files"
 readme = "README.md"
-version = "0.7.1"
+version = "0.8.0"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
@@ -41,7 +41,7 @@ dependencies = [
     "pypdf[full]>=6.6.0",
     "typer>=0.18.0",
     "pillow",
-    "pydantic",
+    "pydantic>=2",
     "rich",
     "fpdf2>=2.8.2",
     "asn1crypto",
@@ -77,9 +77,26 @@ show_missing = true
 skip_covered = true
 
 [tool.mypy]
+files = ["pdfly", "tests", "docs", "make_release.py", ".github/scripts"]
 plugins = ["pydantic.mypy"]
-ignore_missing_imports = true
 strict = true
+warn_unreachable = true
+enable_error_code = [
+    "deprecated",
+    "exhaustive-match",
+    "ignore-without-code",
+    "mutable-override",
+    "possibly-undefined",
+    "redundant-expr",
+    "redundant-self",
+    "truthy-bool",
+    "truthy-iterable",
+    "unused-awaitable",
+]
+
+[[tool.mypy.overrides]]
+module = ["endesive.*"]  # has no type annotations
+ignore_missing_imports = true
 
 [tool.ruff]
 line-length = 79  # used by `ruff format`
@@ -151,6 +168,11 @@ max-line-length = 120
 
 [tool.ruff.lint.mccabe]
 max-complexity = 20  # Recommended: 10
+
+# Sphinx versions for older Pythons need a docutils version with known
+# vulnerabilities (CVE-2026-144963, CVE-2026-144966)
+[tool.uv.dependency-groups]
+docs = { requires-python = ">=3.13" }
 
 [tool.uv.build-backend]
 module-root = ""

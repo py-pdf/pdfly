@@ -19,6 +19,7 @@ import pdfly.check_sign
 import pdfly.compress
 import pdfly.decrypt
 import pdfly.extract_annotated_pages
+import pdfly.extract_annotations
 import pdfly.extract_images
 import pdfly.extract_links
 import pdfly.metadata
@@ -261,6 +262,22 @@ def extract_annotated_pages(
     pdfly.extract_annotated_pages.main(input_pdf, output_pdf)
 
 
+@entry_point.command(
+    name="extract-annotations", help=pdfly.extract_annotations.__doc__
+)
+def extract_annotations(
+    pdf: Annotated[
+        Path,
+        typer.Argument(
+            dir_okay=False,
+            exists=True,
+            resolve_path=True,
+        ),
+    ],
+) -> None:
+    pdfly.extract_annotations.main(pdf)
+
+
 @entry_point.command(name="extract-images", help=pdfly.extract_images.__doc__)
 def extract_images(
     pdf: Annotated[
@@ -320,13 +337,32 @@ def extract_text(
             resolve_path=True,
         ),
     ],
+    output_pattern: Annotated[
+        str | None,
+        typer.Option(
+            "--output-pattern",
+            "-o",
+            help="Write the text to this file instead of printing it. "
+            'If the name contains "{}", every page gets its own file and '
+            '"{}" is replaced by the page index, e.g. 0000.',
+        ),
+    ] = None,
 ) -> None:
     """Extract text from a PDF file."""
     from pypdf import PdfReader
 
     reader = PdfReader(str(pdf))
-    for page in reader.pages:
-        typer.echo(page.extract_text())
+    if not output_pattern:
+        for page in reader.pages:
+            typer.echo(page.extract_text())
+    elif "{}" in output_pattern:
+        for page_index, page in enumerate(reader.pages):
+            # Same page numbers as in the file names of extract-images
+            path = Path(output_pattern.replace("{}", f"{page_index:04d}"))
+            path.write_text(page.extract_text() + "\n", encoding="utf-8")
+    else:
+        text = "".join(page.extract_text() + "\n" for page in reader.pages)
+        Path(output_pattern).write_text(text, encoding="utf-8")
 
 
 @entry_point.command(name="meta", help=pdfly.metadata.__doc__)
@@ -503,9 +539,7 @@ def update_offsets(
             resolve_path=True,
         ),
     ],
-    file_out: Annotated[
-        Path, typer.Option("-o", "--output")  # noqa
-    ] = None,  # type: ignore[assignment]
+    file_out: Annotated[Path | None, typer.Option("-o", "--output")] = None,
     encoding: str = typer.Option(
         "ISO-8859-1",
         help="Encoding used to read and write the files, e.g. UTF-8.",

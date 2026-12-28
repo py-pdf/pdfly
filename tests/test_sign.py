@@ -2,6 +2,11 @@ from contextlib import chdir
 from pathlib import Path
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
+from cryptography.hazmat.primitives.serialization import (
+    BestAvailableEncryption,
+    pkcs12,
+)
 from endesive.pdf import PDFVerifier
 from pypdf.generic import (
     ArrayObject,
@@ -148,6 +153,52 @@ def test_sign_requires_output_or_in_place(
         captured.err
     )
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("with_key", "with_certificate"),
+    [
+        pytest.param(True, False, id="no-certificate"),
+        pytest.param(False, True, id="no-private-key"),
+    ],
+)
+def test_sign_incomplete_p12(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    with_key: bool,
+    with_certificate: bool,
+) -> None:
+    """A PKCS12 file without a key or certificate gives a clear error."""
+    key, certificate, _ = pkcs12.load_key_and_certificates(
+        (RESOURCES_ROOT / "signing-certificate.p12").read_bytes(), b"fpdf2"
+    )
+    assert isinstance(key, RSAPrivateKey)
+    p12 = tmp_path / "incomplete.p12"
+    p12.write_bytes(
+        pkcs12.serialize_key_and_certificates(
+            name=None,
+            key=key if with_key else None,
+            cert=certificate if with_certificate else None,
+            cas=None,
+            encryption_algorithm=BestAvailableEncryption(b"secret"),
+        )
+    )
+
+    exit_code = run_cli(
+        [
+            "sign",
+            str(RESOURCES_ROOT / "input8.pdf"),
+            "-o",
+            str(tmp_path / "out.pdf"),
+            "--p12",
+            str(p12),
+            "--p12-password",
+            "secret",
+        ]
+    )
+
+    assert exit_code == 2
+    assert "must contain a private key" in plain(capsys.readouterr().err)
 
 
 @pytest.mark.parametrize(

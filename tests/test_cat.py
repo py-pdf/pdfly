@@ -7,7 +7,13 @@ from pypdf import PageRange, PdfReader
 
 from pdfly.cat import group_page_ranges_by_file
 
-from .conftest import RESOURCES_ROOT, run_cli
+from .conftest import (
+    DOCUMENT_PARTS_SAMPLES,
+    PROJECT_ROOT,
+    RESOURCES_ROOT,
+    get_document_parts,
+    run_cli,
+)
 
 
 def extract_embedded_images(pdf_filepath: Path) -> list[Any]:
@@ -423,6 +429,153 @@ def test_cat_verbose(
     # written to stdout:
     assert f"{RESOURCES_ROOT / 'input8.pdf'} 1:3" in captured.err
     assert len(PdfReader(tmp_path / "out.pdf").pages) == 2
+
+
+@pytest.mark.parametrize("input_pdf", DOCUMENT_PARTS_SAMPLES[:2])
+def test_cat_keeps_form_fields_and_outline(
+    input_pdf: Path, tmp_path: Path
+) -> None:
+    output_pdf = tmp_path / "out.pdf"
+
+    exit_code = run_cli(["cat", "-o", str(output_pdf), str(input_pdf)])
+
+    assert exit_code == 0
+    assert (
+        get_document_parts(output_pdf)[:2] == get_document_parts(input_pdf)[:2]
+    )
+
+
+def get_bookmark_pages(path: Path) -> list[tuple[str, int | None]]:
+    reader = PdfReader(path)
+    bookmarks: list[tuple[str, int | None]] = []
+
+    def walk(outline: list[Any]) -> None:
+        for item in outline:
+            if isinstance(item, list):
+                walk(item)
+            else:
+                bookmarks.append(
+                    (item.title, reader.get_destination_page_number(item))
+                )
+
+    walk(reader.outline)
+    return bookmarks
+
+
+@pytest.mark.parametrize(
+    ("sample", "page_ranges", "expected_annotations"),
+    [
+        pytest.param(
+            "012-libreoffice-form/libreoffice-form.pdf",
+            ["0", "0", "0"],
+            [9, 9, 9],
+            id="form-fields",
+        ),
+        pytest.param(
+            "014-outlines/mistitled_outlines_example.pdf",
+            ["1", "0", "2", "0", "3"],
+            [0, 9, 0, 9, 0],
+            id="links",
+        ),
+    ],
+)
+def test_cat_keeps_annotations_of_repeated_pages(
+    tmp_path: Path,
+    sample: str,
+    page_ranges: list[str],
+    expected_annotations: list[int],
+) -> None:
+    """Every copy of a repeated page keeps its links and form fields."""
+    input_pdf = PROJECT_ROOT / "sample-files" / sample
+    output_pdf = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        ["cat", "-o", str(output_pdf), str(input_pdf), *page_ranges]
+    )
+
+    assert exit_code == 0
+    pages = PdfReader(output_pdf).pages
+    input_pages = PdfReader(input_pdf).pages
+    assert [page.extract_text() for page in pages] == [
+        input_pages[int(page_num)].extract_text() for page_num in page_ranges
+    ]
+    assert [
+        len(page.annotations or []) for page in pages
+    ] == expected_annotations
+
+
+def test_cat_keeps_bookmarks_if_pages_are_repeated(tmp_path: Path) -> None:
+    """Bookmarks are kept once and point to the first copy of their page."""
+    input_pdf = (
+        PROJECT_ROOT
+        / "sample-files/014-outlines/mistitled_outlines_example.pdf"
+    )
+    output_pdf = tmp_path / "out.pdf"
+    # Page 1 is repeated, so the pages after it move back one page
+    new_pages = {1: 1, 2: 3, 3: 4}
+
+    exit_code = run_cli(
+        ["cat", "-o", str(output_pdf), str(input_pdf), "0", "1", "1", "2:"]
+    )
+
+    assert exit_code == 0
+    assert get_bookmark_pages(output_pdf) == [
+        (title, new_pages[page])
+        for title, page in get_bookmark_pages(input_pdf)
+        if page is not None
+    ]
+
+
+def test_rm_keeps_bookmarks_on_their_pages(tmp_path: Path) -> None:
+    input_pdf = (
+        PROJECT_ROOT
+        / "sample-files/014-outlines/mistitled_outlines_example.pdf"
+    )
+    output_pdf = tmp_path / "out.pdf"
+
+    exit_code = run_cli(["rm", "-o", str(output_pdf), str(input_pdf), "2"])
+
+    assert exit_code == 0
+    # Bookmarks after the removed page move back one page, and the ones on it
+    # lose their page
+    expected = [
+        (title, page if page < 2 else page - 1)
+        for title, page in get_bookmark_pages(input_pdf)
+        if page is not None and page != 2
+    ]
+    kept = [
+        (title, page)
+        for title, page in get_bookmark_pages(output_pdf)
+        if page is not None
+    ]
+    assert kept == expected
+
+
+def test_failing_input_leaves_output_unchanged(tmp_path: Path) -> None:
+    out = tmp_path / "out.pdf"
+    out.write_bytes(b"old")
+    not_a_pdf = tmp_path / "not-a-pdf.pdf"
+    not_a_pdf.write_text("This is not a PDF")
+
+    with pytest.raises(RuntimeError, match="Error while reading"):
+        run_cli(
+            [
+                "cat",
+                "-o",
+                str(out),
+                str(RESOURCES_ROOT / "input8.pdf"),
+                str(not_a_pdf),
+            ]
+        )
+
+    assert out.read_bytes() == b"old"
+
+
+def test_unwritable_output_is_not_a_read_error(tmp_path: Path) -> None:
+    out = tmp_path / "missing-dir" / "out.pdf"
+
+    with pytest.raises(FileNotFoundError):
+        run_cli(["cat", "-o", str(out), str(RESOURCES_ROOT / "input8.pdf")])
 
 
 def test_cat_invalid_pdf(tmp_path: Path) -> None:
