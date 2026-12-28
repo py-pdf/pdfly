@@ -74,6 +74,7 @@ Usage
     │ extract-text             Extract text from a PDF file.                       │
     │ meta                     Show metadata of a PDF file                         │
     │ pagemeta                 Give details about a single page.                   │
+    │ pdf2md                   Convert a PDF to Markdown, including its images.    │
     │ rm                       Remove pages from PDF files.                        │
     │ rotate                   Rotate specified pages by the specified amount      │
     │ sign                     Creates a signed PDF from an existing PDF file.     │
@@ -140,6 +141,7 @@ GitHub ⭐️
    user/subcommand-extract-text
    user/subcommand-meta
    user/subcommand-pagemeta
+   user/subcommand-pdf2md
    user/subcommand-rm
    user/subcommand-rotate
    user/subcommand-sign
