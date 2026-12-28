@@ -64,6 +64,11 @@ def assert_xref_offsets_are_correct(pdf: bytes) -> None:
 
 
 def test_update_lines() -> None:
+    """
+    Wrong xref offsets and stream lengths are corrected.
+
+    The verbose log shows the objects, streams and changed xref entries.
+    """
     pdf, log = run_update_lines(make_pdf(), verbose=True)
 
     assert_xref_offsets_are_correct(pdf)
@@ -86,6 +91,7 @@ def test_update_lines() -> None:
 
 
 def test_update_lines_not_verbose() -> None:
+    """Offsets are corrected without any log output by default."""
     pdf, log = run_update_lines(make_pdf(), verbose=False)
 
     assert_xref_offsets_are_correct(pdf)
@@ -93,6 +99,7 @@ def test_update_lines_not_verbose() -> None:
 
 
 def test_update_lines_empty_stream() -> None:
+    """The length of an empty stream is set to 0."""
     stream_object = STREAM_OBJECT.replace("BT ET\n", "")
 
     pdf, _ = run_update_lines(make_pdf(stream_object))
@@ -102,6 +109,7 @@ def test_update_lines_empty_stream() -> None:
 
 
 def test_update_lines_length_reference() -> None:
+    """A stream length that is stored in a separate object is corrected."""
     stream_object = STREAM_OBJECT.replace("/Length 00", "/Length 5 0 R")
     length_object = "5 0 obj\n00\nendobj\n"
     xref = XREF.replace("0 5\n", "0 6\n") + "0000000000 00000 n \n"
@@ -117,6 +125,7 @@ def test_update_lines_length_reference() -> None:
 
 
 def test_update_lines_length_reference_already_correct() -> None:
+    """A correct stream length in a separate object is left unchanged."""
     stream_object = STREAM_OBJECT.replace("/Length 00", "/Length 5 0 R")
     length_object = "5 0 obj\n05\nendobj\n"
     xref = XREF.replace("0 5\n", "0 6\n") + "0000000000 00000 n \n"
@@ -212,11 +221,13 @@ def test_update_lines_length_reference_already_correct() -> None:
 def test_update_lines_invalid_pdf(
     lines: list[str], error: type[Exception], message: str
 ) -> None:
+    """Unsupported or broken PDF structures are reported with a clear error."""
     with pytest.raises(error, match=message):
         run_update_lines(lines)
 
 
 def test_read_binary_file(tmp_path: Path) -> None:
+    """Lines are read with their original CRLF, CR or LF line endings."""
     path = tmp_path / "lines.txt"
     path.write_bytes(b"crlf\r\ncr\rlf\n\xe9-no-line-break-at-the-end")
 

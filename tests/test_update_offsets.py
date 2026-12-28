@@ -15,6 +15,7 @@ from .conftest import RESOURCES_ROOT, run_cli
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Does not run on windows")
 def test_update_offsets(capsys: pytest.CaptureFixture[str]) -> None:
+    """Update-offsets corrects the offsets of a file in place."""
     # Arrange
     input = RESOURCES_ROOT / "file-with-invalid-offsets.pdf"
     file_expected = str(RESOURCES_ROOT / "file-with-fixed-offsets.pdf")
@@ -76,12 +77,14 @@ def test_update_offsets(capsys: pytest.CaptureFixture[str]) -> None:
         "sample-files/024-annotations/annotated_pdf.pdf",
         "sample-files/025-attachment/with-attachment.pdf",
     ],
+    ids=lambda filepath: Path(filepath).stem,
 )
 def test_update_offsets_on_all_reference_files(
     capsys: pytest.CaptureFixture[str],
     tmp_path: Path,
     input_pdf_filepath: Path,
 ) -> None:
+    """Update-offsets can process PDFs from many different producers."""
     # Arrange
     output_pdf_filepath = tmp_path / "out.pdf"
 

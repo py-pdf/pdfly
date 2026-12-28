@@ -29,6 +29,7 @@ def extract_text_pages(pdf_filepath: Path) -> list[str]:
 def test_cat_incorrect_number_of_args(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """Cat reports missing arguments as a usage error."""
     with chdir(tmp_path):
         exit_code = run_cli(["cat"])
     assert exit_code == 2
@@ -39,8 +40,11 @@ def test_cat_incorrect_number_of_args(
 def test_cat_without_output_writes_to_stdout(
     capsysbinary: pytest.CaptureFixture[bytes], tmp_path: Path
 ) -> None:
-    # Same as the example "pdfly cat chapter*.pdf >book.pdf" in the help:
-    # without -o, the PDF is written to standard output.
+    """
+    Cat writes the PDF to standard output if there is no --output option.
+
+    This is the example "pdfly cat chapter*.pdf >book.pdf" in the help.
+    """
     exit_code = run_cli(
         [
             "cat",
@@ -60,6 +64,7 @@ def test_cat_without_output_writes_to_stdout(
 def test_cat_two_files_ok(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """Cat concatenates two files into one PDF."""
     # Act
     with chdir(tmp_path):
         exit_code = run_cli(
@@ -80,33 +85,20 @@ def test_cat_two_files_ok(
     assert len(reader.pages) == 2
 
 
-def test_cat_subset_ok(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
-) -> None:
-    with chdir(tmp_path):
-        exit_code = run_cli(
-            [
-                "cat",
-                str(RESOURCES_ROOT / "GeoBase_NHNC1_Data_Model_UML_EN.pdf"),
-                "13:15",
-                "--output",
-                "./out.pdf",
-            ]
-        )
-    captured = capsys.readouterr()
-    assert exit_code == 0, captured
-    assert not captured.err
-    reader = PdfReader(tmp_path / "out.pdf")
-    assert len(reader.pages) == 2
-
-
 @pytest.mark.parametrize(
     "page_range",
-    ["a", "-", "1-", "1-1-1", "1:1:1:1"],
+    [
+        pytest.param("a", id="letter"),
+        pytest.param("-", id="only-dash"),
+        pytest.param("1-", id="open-ended-dash"),
+        pytest.param("1-1-1", id="three-dashed-numbers"),
+        pytest.param("1:1:1:1", id="four-slice-parts"),
+    ],
 )
 def test_cat_subset_invalid_args(
     capsys: pytest.CaptureFixture[str], tmp_path: Path, page_range: str
 ) -> None:
+    """Cat rejects malformed page ranges with an error message."""
     with chdir(tmp_path):
         exit_code = run_cli(
             [
@@ -122,32 +114,17 @@ def test_cat_subset_invalid_args(
     assert "Error: invalid file path or page range provided" in captured.out
 
 
-def test_cat_subset_warn_on_missing_pages(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
-) -> None:
-    with chdir(tmp_path):
-        exit_code = run_cli(
-            [
-                "cat",
-                str(RESOURCES_ROOT / "jpeg.pdf"),
-                "2",
-                "--output",
-                "./out.pdf",
-            ]
-        )
-    captured = capsys.readouterr()
-    assert exit_code == 0, captured
-    assert "WARN" in captured.err
-
-
 @pytest.mark.parametrize(
     ("page_range", "warns"),
     [
-        ("::-1", False),
-        ("2::-1", False),
-        ("8:", True),
-        ("-9::-1", True),
-        ("0:2:-1", True),
+        pytest.param("::-1", False, id="reversed"),
+        pytest.param("2::-1", False, id="reversed-from-page"),
+        pytest.param("8", True, id="page-after-last-page"),
+        pytest.param("8:", True, id="start-after-last-page"),
+        pytest.param("-9::-1", True, id="negative-start-before-first-page"),
+        pytest.param(
+            "0:2:-1", True, id="start-before-stop-with-negative-step"
+        ),
     ],
 )
 def test_cat_warn_on_out_of_bounds_ranges(
@@ -156,6 +133,7 @@ def test_cat_warn_on_out_of_bounds_ranges(
     page_range: str,
     warns: bool,
 ) -> None:
+    """Cat warns about page ranges only if they are out of bounds."""
     with chdir(tmp_path):
         exit_code = run_cli(
             [
@@ -175,6 +153,7 @@ def test_cat_warn_on_out_of_bounds_ranges(
 def test_cat_subset_ensure_reduced_size(
     tmp_path: Path, two_pages_pdf_filepath: Path
 ) -> None:
+    """Cat extracts a single page from a file with one image per page."""
     exit_code = run_cli(
         [
             "cat",
@@ -210,6 +189,7 @@ def test_cat_combine_files(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """Cat combines page ranges of several files in the given order."""
     with chdir(tmp_path):
         output_pdf_path = tmp_path / "out.pdf"
 
@@ -274,23 +254,39 @@ def test_cat_combine_files(
 @pytest.mark.parametrize(
     ("page_range", "expected"),
     [
-        ("22", ["22"]),
-        ("0:3", ["0", "1", "2"]),
-        (":3", ["0", "1", "2"]),
-        (":", [str(el) for el in range(100)]),
-        ("5:", [str(el) for el in list(range(100))[5:]]),
-        ("::2", [str(el) for el in list(range(100))[::2]]),
-        ("1:10:2", [str(el) for el in list(range(100))[1:10:2]]),
-        ("::1", [str(el) for el in list(range(100))[::1]]),
-        ("::-1", [str(el) for el in list(range(100))[::-1]]),
+        pytest.param("22", ["22"], id="single-page"),
+        pytest.param("0:3", ["0", "1", "2"], id="start-and-stop"),
+        pytest.param(":3", ["0", "1", "2"], id="stop-only"),
+        pytest.param(":", [str(el) for el in range(100)], id="all-pages"),
+        pytest.param(
+            "5:", [str(el) for el in list(range(100))[5:]], id="start-only"
+        ),
+        pytest.param(
+            "::2",
+            [str(el) for el in list(range(100))[::2]],
+            id="every-second-page",
+        ),
+        pytest.param(
+            "1:10:2",
+            [str(el) for el in list(range(100))[1:10:2]],
+            id="start-stop-and-step",
+        ),
+        pytest.param(
+            "::1", [str(el) for el in list(range(100))[::1]], id="step-of-one"
+        ),
+        pytest.param(
+            "::-1", [str(el) for el in list(range(100))[::-1]], id="reversed"
+        ),
     ],
 )
 def test_cat_commands(
+    capsys: pytest.CaptureFixture[str],
     pdf_file_100: Path,
     tmp_path: Path,
     page_range: str,
     expected: list[str],
 ) -> None:
+    """Cat selects the same pages as a Python slice with the same notation."""
     with chdir(tmp_path):
         output_pdf_path = tmp_path / "out.pdf"
 
@@ -307,6 +303,7 @@ def test_cat_commands(
 
         # Check if the command was successful
         assert exit_code == 0
+        assert not capsys.readouterr().err
 
         # Extract text from the original and modified PDFs
         extracted_pages = extract_text_pages(output_pdf_path)
@@ -318,6 +315,7 @@ def test_cat_commands(
 def test_cat_decrypt_with_password_ok(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """Cat reads an encrypted file if the password is correct."""
     exit_code = run_cli(
         [
             "cat",
@@ -337,6 +335,7 @@ def test_cat_decrypt_with_password_ok(
 def test_cat_decrypt_with_password_ko(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """Cat reports an invalid password with an error message."""
     exit_code = run_cli(
         [
             "cat",
@@ -354,6 +353,7 @@ def test_cat_decrypt_with_password_ko(
 def test_cat_verbose(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """Cat --verbose lists the files and page ranges on standard error."""
     exit_code = run_cli(
         [
             "cat",
@@ -377,6 +377,7 @@ def test_cat_verbose(
 def test_cat_keeps_form_fields_and_outline(
     input_pdf: Path, tmp_path: Path
 ) -> None:
+    """Cat keeps the form fields and bookmarks of a file."""
     output_pdf = tmp_path / "out.pdf"
 
     exit_code = run_cli(["cat", "-o", str(output_pdf), str(input_pdf)])
@@ -469,6 +470,7 @@ def test_cat_keeps_bookmarks_if_pages_are_repeated(tmp_path: Path) -> None:
 
 
 def test_rm_keeps_bookmarks_on_their_pages(tmp_path: Path) -> None:
+    """Bookmarks still point to their pages after rm removed a page."""
     input_pdf = (
         PROJECT_ROOT
         / "sample-files/014-outlines/mistitled_outlines_example.pdf"
@@ -494,6 +496,11 @@ def test_rm_keeps_bookmarks_on_their_pages(tmp_path: Path) -> None:
 
 
 def test_failing_input_leaves_output_unchanged(tmp_path: Path) -> None:
+    """
+    Cat leaves the old output file unchanged if reading an input fails.
+
+    An input file that is not a PDF is reported as a read error.
+    """
     out = tmp_path / "out.pdf"
     out.write_bytes(b"old")
     not_a_pdf = tmp_path / "not-a-pdf.pdf"
@@ -514,18 +521,11 @@ def test_failing_input_leaves_output_unchanged(tmp_path: Path) -> None:
 
 
 def test_unwritable_output_is_not_a_read_error(tmp_path: Path) -> None:
+    """Cat does not report an unwritable output file as a read error."""
     out = tmp_path / "missing-dir" / "out.pdf"
 
     with pytest.raises(FileNotFoundError):
         run_cli(["cat", "-o", str(out), str(RESOURCES_ROOT / "input8.pdf")])
-
-
-def test_cat_invalid_pdf(tmp_path: Path) -> None:
-    not_a_pdf = tmp_path / "not-a-pdf.pdf"
-    not_a_pdf.write_text("This is not a PDF")
-
-    with pytest.raises(RuntimeError, match="Error while reading"):
-        run_cli(["cat", str(not_a_pdf), "--output", str(tmp_path / "out.pdf")])
 
 
 @pytest.mark.parametrize(

@@ -23,8 +23,12 @@
 4. Test Style Guidelines:
     1. It is fine to use assert in the "arrange" step of a test to show which preconditions are expected before executing the code under test.
     2. Tests should have 3 sections: Arrange (setup data), Act (execute code under test), Assert (verify results). They do not need to have explicit comments separating the sections, but if the blocks get longer and more complex, it's appreciated.
-    3. Prefer parametrized tests using `pytest.mark.parametrize` to cover multiple input scenarios efficiently.
+    3. Prefer parametrized tests using `pytest.mark.parametrize` to cover multiple input scenarios efficiently. Every case needs a meaningful ID, e.g. `pytest.param(..., id="negative-degrees")` so that a failing case says what it covers. Use the ID instead of a comment above the case.
     4. The tests of a command belong in `tests/test_{command}.py`. Helpers used by several test files belong in `tests/conftest.py`.
+    5. Every test must have a docstring. It consists of a one-line summary, optionally followed by a blank line and an explanation:
+        * The summary names the capability the test checks, so that a failing test says which capability is broken. Example: "Links between pages still work after pages are removed."
+        * The summary does not start with "Test that", "This test" or similar, is not a generic description such as "Apply various page operations.", and does not cite the PDF specification.
+        * Details and references to the specification (e.g. sections of ISO 32000-2) belong in the explanation.
 5. Project setup:
     1. Ensure the git submodule `sample-files` is initialized and updated
     2. Run `pre-commit install` to set up the git hook.

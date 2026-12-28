@@ -9,16 +9,26 @@ from typer.testing import CliRunner
 
 from pdfly.cli import entry_point
 
-from .conftest import DOCUMENT_PARTS_SAMPLES, get_document_parts
+from .conftest import (
+    DOCUMENT_PARTS_SAMPLES,
+    RESOURCES_ROOT,
+    get_document_parts,
+)
 
 runner = CliRunner()
 
 
-@pytest.mark.parametrize("input_pdf_filepath", Path("resources").glob("*.pdf"))
+@pytest.mark.parametrize(
+    "input_pdf_filepath",
+    [
+        pytest.param(path, id=path.stem)
+        for path in sorted(RESOURCES_ROOT.glob("*.pdf"))
+    ],
+)
 def test_compress_sample_files(
     input_pdf_filepath: Path, tmp_path: Path
 ) -> None:
-    """Test compression on all sample PDF files."""
+    """Compress writes a PDF and reports the sizes for every resource file."""
     output_pdf_filepath = tmp_path / "compressed_output.pdf"
 
     result = runner.invoke(
@@ -41,12 +51,18 @@ def test_compress_sample_files(
             f"Output is not a valid PDF file: {output_pdf_filepath}"
         )
 
-    assert "Original Size" in result.output
-    assert "Final Size" in result.output
+    original_size = input_pdf_filepath.stat().st_size
+    final_size = output_pdf_filepath.stat().st_size
+    assert f"Original Size  : {original_size:,}" in result.output
+    assert f"Final Size     : {final_size:,} (" in result.output
 
 
 def test_compress_no_compression_when_larger(tmp_path: Path) -> None:
-    """Test that compression doesn't apply when result would be larger."""
+    """
+    Compress never writes a file that is larger than the original.
+
+    If compressing would increase the size, the original file is copied.
+    """
     # Create a small PDF that might not compress well
 
     pdf = FPDF()
@@ -78,7 +94,7 @@ def test_compress_no_compression_when_larger(tmp_path: Path) -> None:
 
 
 def test_compress_file_integrity(tmp_path: Path) -> None:
-    """Test that compressed files maintain PDF integrity."""
+    """Compressed files keep their pages and text."""
     pdf = FPDF()
     pdf.add_page()
     pdf.set_font("helvetica", size=12)
@@ -130,51 +146,13 @@ def test_compress_file_integrity(tmp_path: Path) -> None:
     assert "Second page content" in page2_text
 
 
-def test_compress_output_metrics(tmp_path: Path) -> None:
-    """Test that compression metrics are properly displayed."""
-    pdf = FPDF()
-    for _i in range(10):
-        pdf.add_page()
-        pdf.set_font("helvetica", size=12)
-        pdf.cell(
-            200,
-            10,
-            text="This is repeated text on every page " * 5,
-            new_x="LMARGIN",
-            new_y="NEXT",
-            align="L",
-        )
-
-    input_pdf = tmp_path / "repeat.pdf"
-    pdf.output(input_pdf)
-
-    output_pdf = tmp_path / "compressed.pdf"
-
-    result = runner.invoke(
-        entry_point,
-        ["compress", str(input_pdf), str(output_pdf)],
-    )
-
-    assert result.exit_code == 0
-
-    output_lines = result.output.strip().split("\n")
-    assert any("Original Size" in line for line in output_lines)
-    assert any("Final Size" in line for line in output_lines)
-
-    # Extract sizes from output
-    orig_size_line = next(
-        line for line in output_lines if "Original Size" in line
-    )
-    final_size_line = next(
-        line for line in output_lines if "Final Size" in line
-    )
-
-    assert ":" in orig_size_line
-    assert ":" in final_size_line
-
-
 def test_compress_same_input_output_not_allowed(tmp_path: Path) -> None:
-    """Test that input and output files cannot be the same."""
+    """
+    Compress exits with code 0 or 1 if the output file is the input file.
+
+    The file is overwritten if compressing makes it smaller. Otherwise, copying
+    the original file onto itself fails.
+    """
     input_pdf = tmp_path / "test.pdf"
 
     # Create a simple PDF
@@ -195,7 +173,7 @@ def test_compress_same_input_output_not_allowed(tmp_path: Path) -> None:
 
 
 def test_compress_preserves_metadata(tmp_path: Path) -> None:
-    """Test that compression preserves PDF metadata."""
+    """Compress keeps the title, author and subject of the document."""
     pdf = FPDF()
     pdf.add_page()
     pdf.set_font("helvetica", size=12)
@@ -230,6 +208,7 @@ def test_compress_preserves_metadata(tmp_path: Path) -> None:
 
 
 def test_compress_pdf_without_metadata(tmp_path: Path) -> None:
+    """Compress can shrink a PDF that has no metadata."""
     pdf = FPDF()
     pdf.set_compression(False)
     pdf.add_page()
