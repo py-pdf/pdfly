@@ -35,7 +35,8 @@ repos:
         - "fpdf2"
         - "pillow"
         - "pydantic>=2"
-        - "pypdf[full]"
+        # The commit of tool.uv.sources in pyproject.toml, needed by pdf2md
+        - "pypdf[full] @ git+https://github.com/py-pdf/pypdf@8311a131588cd07432ca95de651a44f196ff9fea"
         - "rich"
         - "typer>=0.18.0"
 -   repo: local

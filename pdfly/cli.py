@@ -23,6 +23,7 @@ import pdfly.extract_images
 import pdfly.extract_links
 import pdfly.metadata
 import pdfly.pagemeta
+import pdfly.pdf2md
 import pdfly.rm
 import pdfly.rotate
 import pdfly.sign
@@ -388,6 +389,32 @@ def pagemeta(
         page_index,
         output,
     )
+
+
+@entry_point.command(name="pdf2md", help=pdfly.pdf2md.__doc__)
+def pdf2md(
+    pdf: Annotated[
+        Path,
+        typer.Argument(
+            dir_okay=False,
+            exists=True,
+            resolve_path=True,
+        ),
+    ],
+    output_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--output-dir",
+            "-o",
+            help="Folder for the Markdown file and the images. By default,"
+            " it is named after the PDF, in the current directory.",
+            file_okay=False,
+        ),
+    ] = None,
+) -> None:
+    exit_code = pdfly.pdf2md.main(pdf, output_dir or Path(pdf.stem))
+    if exit_code:
+        raise typer.Exit(code=exit_code)
 
 
 @entry_point.command(name="rm", help=pdfly.rm.__doc__)

@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -1569,9 +1569,6 @@ docs = [
     { name = "sphinx-rtd-theme", marker = "python_full_version >= '3.13'" },
 ]
 
-[package.group-requires-python]
-docs = ">=3.13"
-
 [package.metadata]
 requires-dist = [
     { name = "asn1crypto" },
@@ -1580,7 +1577,7 @@ requires-dist = [
     { name = "fpdf2", specifier = ">=2.8.2" },
     { name = "pillow" },
     { name = "pydantic", specifier = ">=2" },
-    { name = "pypdf", extras = ["full"], specifier = ">=6.6.0" },
+    { name = "pypdf", extras = ["full"], git = "https://github.com/py-pdf/pypdf?rev=8311a131588cd07432ca95de651a44f196ff9fea" },
     { name = "requests", specifier = ">=2.32.5" },
     { name = "rich" },
     { name = "typer", specifier = ">=0.18.0" },
@@ -1971,11 +1968,7 @@ wheels = [
 [[package]]
 name = "pypdf"
 version = "7.4.2"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/34/eb/29d0fc2724ebf0d78be78e6d3f48b2eb3bb44440136b666a0becc2ce99b9/pypdf-7.4.2.tar.gz", hash = "sha256:f1051628b0743fbbb547b7d2a2cfac8a66dafd038605502b8a0f5fd815ce9f59", size = 7301874, upload-time = "2026-12-19T09:25:11.256Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/22/9e/d1dfa9f3fe72390050fff365c34137aab93f9d46771046fdd33ba0281ada/pypdf-7.4.2-py3-none-any.whl", hash = "sha256:50c057d2928b337757944aff50d9da4f72666381f9f94f3684f490f1380bd3f7", size = 441183, upload-time = "2026-12-19T09:25:08.781Z" },
-]
+source = { git = "https://github.com/py-pdf/pypdf?rev=8311a131588cd07432ca95de651a44f196ff9fea#8311a131588cd07432ca95de651a44f196ff9fea" }
 
 [package.optional-dependencies]
 full = [

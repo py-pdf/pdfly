@@ -169,6 +169,12 @@ max-line-length = 120
 [tool.ruff.lint.mccabe]
 max-complexity = 20  # Recommended: 10
 
+# pdf2md needs the text interpreter of pypdf, which is newer than pypdf 7.4.2.
+# Once it is released, raise the minimum pypdf version and remove this and
+# the commit in .pre-commit-config.yaml.
+[tool.uv.sources]
+pypdf = { git = "https://github.com/py-pdf/pypdf", rev = "8311a131588cd07432ca95de651a44f196ff9fea" }
+
 # Sphinx versions for older Pythons need a docutils version with known
 # vulnerabilities (CVE-2026-144963, CVE-2026-144966)
 [tool.uv.dependency-groups]
