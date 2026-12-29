@@ -35,7 +35,7 @@ ITALIC_NAME = re.compile(
     r"italic|oblique|^cm(bx)?ti|^cmsl|^sfti", re.IGNORECASE
 )
 MONOSPACED_NAME = re.compile(
-    r"courier|mono|consol|menlo|^cm(sl)?tt|^sftt", re.IGNORECASE
+    r"courier|mono|consola|menlo|^cm(sl)?tt|^sftt", re.IGNORECASE
 )
 MIN_BOLD_WEIGHT = 600
 
