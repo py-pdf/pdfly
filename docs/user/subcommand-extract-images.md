@@ -30,9 +30,16 @@ $ pdfly extract-images --help
      pdfly extract-images input.pdf -- -1
          Extract the images from the last page
 
- PAGE RANGES are like Python slices: page indices start with zero.
+     pdfly extract-images --human-readable input.pdf 1,6-11
+         Extract the images from the first page and the 6th through 11th pages
+
+ PAGE RANGES are like Python slices: page indices start with zero by default.
  When using page ranges that start with a negative value, a two-hyphen
  symbol -- must be used to separate them from the command line options.
+
+ With --human-readable, page numbers start at 1, and ranges use commas and
+ dashes instead of colons. Both ends of a range are included. The names of the
+ extracted files still start with the zero-based page index.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
 │ *    pdf        <file>  [required]                                           │
@@ -40,8 +47,12 @@ $ pdfly extract-images --help
 │                         [default: :]                                         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --output-dir        <dir>   Directory where extracted images are written.    │
-│ --help              <bool>  Show this message and exit.                      │
+│ --output-dir            <dir>   Directory where extracted images are         │
+│                                 written.                                     │
+│ --human-readable        <bool>  Page numbers start at 1 and ranges use       │
+│                                 commas and dashes, e.g. 1,6-11. This changes │
+│                                 how page numbers are read, not the output.   │
+│ --help                  <bool>  Show this message and exit.                  │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
 ```
@@ -57,4 +68,13 @@ pdfly extract-text page.pdf
  Extracted 1 images:
  - 0-Im0.png
 
+```
+
+Extract the images from the first page and the 6th through 11th pages. With
+`--human-readable`, page numbers start at 1 and both ends of a range are
+included. The names of the extracted files still start with the zero-based page
+index, e.g. `0005-Im0.png` for an image on the 6th page.
+
+```
+pdfly extract-images --human-readable document.pdf 1,6-11
 ```

@@ -6,7 +6,11 @@ A file not followed by a page range means all the pages of the file.
 
 PAGE RANGES are like Python slices.
 
-        Remember, page indices start with zero.
+        Remember, page indices start with zero by default.
+
+        With --human-readable, page numbers start at 1, and ranges use commas
+        and dashes instead of colons. Both ends of a range are included, e.g.
+        1,6-11 means the first page and the 6th through 11th pages.
 
         When using page ranges that start with a negative value a
         two-hyphen symbol -- must be used to separate them from
@@ -40,6 +44,10 @@ Examples
 
         In case you don't want chapter 10 before chapter 2.
 
+    pdfly cat --human-readable -o output.pdf document.pdf 1,6-11
+
+        Extract the first page and the 6th through 11th pages.
+
 """
 
 # Copyright (c) 2014, Steve Witham <switham_github@mac-guyver.com>.
@@ -50,8 +58,11 @@ import sys
 from io import BytesIO
 from pathlib import Path
 
+import typer
 from pypdf import PageRange, PasswordType, PdfReader, PdfWriter
 from rich.console import Console
+
+from ._utils import PAGE_RANGE_HINT, is_page_range, parse_page_ranges
 
 
 def main(
@@ -61,10 +72,11 @@ def main(
     verbose: bool,
     inverted_page_selection: bool = False,
     password: str | None = None,
+    human_readable: bool = False,
 ) -> None:
     console = Console()
     filename_page_ranges = parse_filepaths_and_pagerange_args(
-        console, filename, fn_pgrgs
+        console, filename, fn_pgrgs, human_readable
     )
     # Without an output file, the PDF is written to standard output.
     # pypdf needs to seek in the stream it writes to, and stdout can be a pipe,
@@ -163,6 +175,7 @@ def append_pages(
 
 def group_page_ranges_by_file(
     args: list[str],
+    human_readable: bool = False,
 ) -> list[tuple[str, list[PageRange]]]:
     """
     Group the page ranges with the filename that precedes them.
@@ -173,8 +186,8 @@ def group_page_ranges_by_file(
     """
     groups: list[tuple[str, list[PageRange]]] = []
     for arg in args:
-        if groups and PageRange.valid(arg):
-            groups[-1][1].append(PageRange(arg))
+        if groups and is_page_range(arg, human_readable):
+            groups[-1][1].extend(parse_page_ranges(arg, human_readable))
         else:
             groups.append((arg, []))
     return [
@@ -184,15 +197,25 @@ def group_page_ranges_by_file(
 
 
 def parse_filepaths_and_pagerange_args(
-    console: Console, filename: Path, fn_pgrgs: list[str] | None
+    console: Console,
+    filename: Path,
+    fn_pgrgs: list[str] | None,
+    human_readable: bool = False,
 ) -> list[tuple[Path, list[PageRange]]]:
     fn_pgrgs_l = [str(filename), *(fn_pgrgs or [])]
     filename_page_ranges, invalid_filepaths = [], []
-    for filepath, page_ranges in group_page_ranges_by_file(fn_pgrgs_l):
+    for filepath, page_ranges in group_page_ranges_by_file(
+        fn_pgrgs_l, human_readable
+    ):
         if Path(filepath).is_file():
             filename_page_ranges.append((Path(filepath), page_ranges))
         else:
             invalid_filepaths.append(filepath)
+    if invalid_filepaths and human_readable:
+        raise typer.BadParameter(
+            f"'{' '.join(invalid_filepaths)}' is neither an existing file"
+            f" nor a valid page range. {PAGE_RANGE_HINT}"
+        )
     if invalid_filepaths:
         console.print(
             f"[red]Error: invalid file path or page range provided: {' '.join(invalid_filepaths)}"

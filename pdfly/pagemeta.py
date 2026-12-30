@@ -1,4 +1,17 @@
-"""Give details about a single page."""
+"""
+Give details about a single page.
+
+The page index starts with zero by default. With --human-readable, page
+numbers start at 1.
+
+Example:
+    pdfly pagemeta input.pdf 0
+        Show the details of the first page
+
+    pdfly pagemeta --human-readable input.pdf 1
+        Show the details of the first page, too
+
+"""
 
 from pathlib import Path
 
@@ -8,7 +21,7 @@ from rich.console import Console
 from rich.markdown import Markdown
 from rich.table import Table
 
-from ._utils import OutputOptions
+from ._utils import OutputOptions, page_number_to_index
 
 KNOWN_PAGE_FORMATS = {
     (841.89, 1190.55): "A3",  # 297mm x 420mm
@@ -29,7 +42,16 @@ class PageMeta(BaseModel):
     rotation: int
 
 
-def main(pdf: Path, page_index: int, output: OutputOptions) -> None:
+def main(
+    pdf: Path,
+    page_index: int,
+    output: OutputOptions,
+    human_readable: bool = False,
+) -> None:
+    page_label = f"page index {page_index}"
+    if human_readable:
+        page_label = f"page number {page_index}"
+        page_index = page_number_to_index(page_index)
     reader = PdfReader(pdf)
     page = reader.pages[page_index]
     meta = PageMeta(
@@ -45,7 +67,7 @@ def main(pdf: Path, page_index: int, output: OutputOptions) -> None:
         print(meta.model_dump_json())
     else:
         console = Console()
-        table = Table(title=f"{pdf}, page index {page_index}")
+        table = Table(title=f"{pdf}, {page_label}")
         table.add_column(
             "Attribute", justify="right", style="cyan", no_wrap=True
         )

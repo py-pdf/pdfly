@@ -20,25 +20,39 @@ Example:
     pdfly extract-images input.pdf -- -1
         Extract the images from the last page
 
-PAGE RANGES are like Python slices: page indices start with zero.
+    pdfly extract-images --human-readable input.pdf 1,6-11
+        Extract the images from the first page and the 6th through 11th pages
+
+PAGE RANGES are like Python slices: page indices start with zero by default.
 When using page ranges that start with a negative value, a two-hyphen
 symbol -- must be used to separate them from the command line options.
+
+With --human-readable, page numbers start at 1, and ranges use commas and
+dashes instead of colons. Both ends of a range are included. The names of the
+extracted files still start with the zero-based page index.
 
 """
 
 import sys
 from pathlib import Path
 
-from pypdf import PageRange, PdfReader
+from pypdf import PdfReader
+
+from ._utils import select_page_indices
 
 
 def main(
-    pdf: Path, page_range: str = ":", output_dir: Path | None = None
+    pdf: Path,
+    page_range: str = ":",
+    output_dir: Path | None = None,
+    human_readable: bool = False,
 ) -> None:
     if output_dir is not None:
         output_dir.mkdir(parents=True, exist_ok=True)
     reader = PdfReader(str(pdf))
-    page_indices = range(*PageRange(page_range).indices(len(reader.pages)))
+    page_indices = select_page_indices(
+        page_range, len(reader.pages), human_readable
+    )
     extracted_images: list[str] = []
     for page_index in page_indices:
         page0 = reader.pages[page_index]

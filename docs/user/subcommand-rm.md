@@ -17,7 +17,11 @@ $ pdfly rm --help
 
  PAGE RANGES are like Python slices.
 
-         Remember, page indices start with zero.
+         Remember, page indices start with zero by default.
+
+         With --human-readable, page numbers start at 1, and ranges use commas
+         and dashes instead of colons. Both ends of a range are included, e.g.
+         1,6-11 means the first page and the 6th through 11th pages.
 
          When using page ranges that start with a negative value a
          two-hyphen symbol -- must be used to separate them from
@@ -54,14 +58,22 @@ $ pdfly rm --help
 
          Save only the 7th page of report.pdf to output.pdf.
 
+     pdfly rm --human-readable -o output.pdf document.pdf 1,6-11
+
+         Remove the first page and the 6th through 11th pages.
+
 ╭─ Arguments ─────────────────────────────────────────────────────────────────────────────────────────────╮
 │ *    filename         <file>       [required]                                                           │
 │ *    fn_pgrgs...      <list[str]>  filenames and/or page ranges [required]                              │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ───────────────────────────────────────────────────────────────────────────────────────────────╮
-│ *  --output   -o                  <path>  [required]                                                    │
-│    --verbose      --no-verbose    <bool>  show page ranges as they are being read [default: no-verbose] │
-│    --help                         <bool>  Show this message and exit.                                   │
+│ *  --output          -o                  <path>  [required]                                             │
+│    --verbose             --no-verbose    <bool>  show page ranges as they are being read                │
+│                                                  [default: no-verbose]                                  │
+│    --human-readable                      <bool>  Page numbers start at 1 and ranges use commas and      │
+│                                                  dashes, e.g. 1,6-11. This changes how page numbers are │
+│                                                  read, not the output.                                  │
+│    --help                                <bool>  Show this message and exit.                            │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -78,4 +90,11 @@ Use `--` before the page numbers so the command treats `-1` as the last page.
 
 ```
 pdfly rm -o output.pdf document.pdf -- 0 -1
+```
+
+Remove the first page and the 6th through 11th pages. With `--human-readable`,
+page numbers start at 1 and both ends of a range are included.
+
+```
+pdfly rm --human-readable -o output.pdf document.pdf 1,6-11
 ```

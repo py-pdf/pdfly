@@ -9,9 +9,11 @@ from pdfly.cat import group_page_ranges_by_file
 
 from .conftest import (
     DOCUMENT_PARTS_SAMPLES,
+    INVALID_HUMAN_READABLE_RANGES,
     PROJECT_ROOT,
     RESOURCES_ROOT,
     get_document_parts,
+    plain,
     run_cli,
 )
 
@@ -573,4 +575,123 @@ def test_group_page_ranges_by_file(
     assert groups == [
         (filename, [PageRange(page_range) for page_range in page_ranges])
         for filename, page_ranges in expected
+    ]
+
+
+@pytest.mark.parametrize(
+    ("page_ranges", "expected"),
+    [
+        pytest.param(["1"], ["1"], id="single-page"),
+        pytest.param(["6-8"], ["6", "7", "8"], id="dash-range"),
+        pytest.param(["3-3"], ["3"], id="range-of-one-page"),
+        pytest.param(["1,6-8"], ["1", "6", "7", "8"], id="comma-list"),
+        pytest.param(["1", "6-8"], ["1", "6", "7", "8"], id="two-arguments"),
+        pytest.param(["5,1-2,1"], ["5", "1", "2", "1"], id="order-and-repeat"),
+        pytest.param([], [str(el) for el in range(1, 9)], id="no-range"),
+    ],
+)
+def test_cat_human_readable_page_ranges(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    page_ranges: list[str],
+    expected: list[str],
+) -> None:
+    """Cat --human-readable counts pages from 1 and includes both ends."""
+    output_pdf = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        [
+            "cat",
+            "--human-readable",
+            "-o",
+            str(output_pdf),
+            str(RESOURCES_ROOT / "input8.pdf"),
+            *page_ranges,
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert exit_code == 0, captured.err
+    assert not captured.err
+    pages = [text.strip() for text in extract_text_pages(output_pdf)]
+    assert pages == expected
+
+
+def test_cat_human_readable_page_ranges_of_two_files(
+    pdf_file_abc: Path, tmp_path: Path
+) -> None:
+    """Cat --human-readable tells page ranges from filenames."""
+    output_pdf = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        [
+            "cat",
+            "--human-readable",
+            str(RESOURCES_ROOT / "input8.pdf"),
+            "1",
+            "6-8",
+            str(pdf_file_abc),
+            "2",
+            "-o",
+            str(output_pdf),
+        ]
+    )
+
+    assert exit_code == 0
+    pages = [text.strip() for text in extract_text_pages(output_pdf)]
+    assert pages == ["1", "6", "7", "8", "b"]
+
+
+@pytest.mark.parametrize(
+    ("page_range", "message"), INVALID_HUMAN_READABLE_RANGES
+)
+def test_cat_human_readable_rejects_invalid_ranges(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    page_range: str,
+    message: str,
+) -> None:
+    """Cat --human-readable explains what is wrong with a page range."""
+    output_pdf = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        [
+            "cat",
+            "--human-readable",
+            "-o",
+            str(output_pdf),
+            str(RESOURCES_ROOT / "input8.pdf"),
+            "--",
+            page_range,
+        ]
+    )
+
+    assert exit_code == 2
+    assert message in plain(capsys.readouterr().err)
+    assert not output_pdf.exists()
+
+
+def test_cat_human_readable_messages_show_typed_ranges(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """The messages of cat --human-readable show the ranges as typed."""
+    input_pdf = RESOURCES_ROOT / "input8.pdf"
+
+    exit_code = run_cli(
+        [
+            "cat",
+            "--human-readable",
+            "--verbose",
+            "-o",
+            str(tmp_path / "out.pdf"),
+            str(input_pdf),
+            "2-3,99",
+        ]
+    )
+
+    assert exit_code == 0
+    assert capsys.readouterr().err.splitlines() == [
+        f"{input_pdf} 2-3",
+        f"{input_pdf} 99",
+        "WARNING: Page range 99 is out of bounds",
     ]

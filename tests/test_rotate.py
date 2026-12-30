@@ -7,8 +7,10 @@ from pypdf.errors import PdfStreamError
 
 from .conftest import (
     DOCUMENT_PARTS_SAMPLES,
+    INVALID_HUMAN_READABLE_RANGES,
     RESOURCES_ROOT,
     get_document_parts,
+    plain,
     run_cli,
 )
 
@@ -168,3 +170,79 @@ def test_rotate_keeps_document_parts(input_pdf: Path, tmp_path: Path) -> None:
 
     assert exit_code == 0
     assert get_document_parts(output_pdf) == expected
+
+
+@pytest.mark.parametrize(
+    ("page_range", "expected_diff"),
+    [
+        pytest.param(["1"], [90, 0, 0, 0, 0, 0, 0, 0], id="single-page"),
+        pytest.param(["6-8"], [0, 0, 0, 0, 0, 90, 90, 90], id="dash-range"),
+        pytest.param(["1,6-7"], [90, 0, 0, 0, 0, 90, 90, 0], id="comma-list"),
+        pytest.param(
+            ["1,1-2"], [90, 90, 0, 0, 0, 0, 0, 0], id="overlapping-list"
+        ),
+        pytest.param([], [90, 90, 90, 90, 90, 90, 90, 90], id="no-range"),
+    ],
+)
+def test_rotate_human_readable_page_ranges(
+    tmp_path: Path, page_range: list[str], expected_diff: list[int]
+) -> None:
+    """
+    Rotate --human-readable counts pages from 1 and includes both ends.
+
+    Without a page range, all pages are rotated. A page that is selected twice
+    is rotated once.
+    """
+    in_fname = str(RESOURCES_ROOT / "input8.pdf")
+    out_fname = str(tmp_path / "out.pdf")
+
+    exit_code = run_cli(
+        [
+            "rotate",
+            "--human-readable",
+            "-o",
+            out_fname,
+            in_fname,
+            "90",
+            *page_range,
+        ]
+    )
+
+    assert exit_code == 0
+    actual_diff = diff_rotations(
+        get_page_rotations(in_fname), get_page_rotations(out_fname)
+    )
+    assert actual_diff == expected_diff
+
+
+@pytest.mark.parametrize(
+    ("page_range", "message"), INVALID_HUMAN_READABLE_RANGES
+)
+def test_rotate_human_readable_rejects_invalid_ranges(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    page_range: str,
+    message: str,
+) -> None:
+    """Rotate --human-readable explains what is wrong with a page range."""
+    output_pdf = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        [
+            "rotate",
+            "--human-readable",
+            "-o",
+            str(output_pdf),
+            str(RESOURCES_ROOT / "input8.pdf"),
+            "90",
+            "--",
+            page_range,
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert exit_code == 2
+    assert message in plain(captured.err)
+    # The file is fine, so it is not blamed
+    assert "Error while rotating" not in captured.out
+    assert not output_pdf.exists()

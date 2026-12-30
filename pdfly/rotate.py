@@ -11,11 +11,18 @@ Example:
     pdfly rotate --output output.pdf input.pdf 90 -- -1
         Rotate last page by 90 degrees (clockwise)
 
+    pdfly rotate --human-readable --output output.pdf input.pdf 90 1,6-11
+        Rotate the first page and the 6th through 11th pages
+
 A file not followed by a page range (PGRGS) means all the pages of the file.
 
 PAGE RANGES are like Python slices.
 
-        Remember, page indices start with zero.
+        Remember, page indices start with zero by default.
+
+        With --human-readable, page numbers start at 1, and ranges use commas
+        and dashes instead of colons. Both ends of a range are included, e.g.
+        1,6-11 means the first page and the 6th through 11th pages.
 
         When using page ranges that start with a negative value a
         two-hyphen symbol -- must be used to separate them from
@@ -40,12 +47,14 @@ PAGE RANGES are like Python slices.
 
 from pathlib import Path
 
+import typer
 from pypdf import (
-    PageRange,
     PdfReader,
     PdfWriter,
 )
 from rich.console import Console
+
+from ._utils import select_page_indices
 
 
 def main(
@@ -53,6 +62,7 @@ def main(
     output: Path,
     degrees: int,
     page_range: str,
+    human_readable: bool = False,
 ) -> None:
     try:
         # set up the streams
@@ -60,7 +70,9 @@ def main(
         writer = PdfWriter(clone_from=PdfReader(filename))
 
         # Convert the page range into a set of page numbers
-        pages_to_rotate = convert_range_to_pages(page_range, len(writer.pages))
+        pages_to_rotate = convert_range_to_pages(
+            page_range, len(writer.pages), human_readable
+        )
 
         for page_index, page in enumerate(writer.pages):
             if page_index in pages_to_rotate:
@@ -70,12 +82,16 @@ def main(
         with open(output, "wb") as output_fh:
             writer.write(output_fh)
 
+    except typer.BadParameter:
+        # The page range is wrong, not the file
+        raise
     except Exception as error:
         console = Console()
         console.print(f"Error while rotating {filename}")
         raise error
 
 
-def convert_range_to_pages(page_range: str, num_pages: int) -> set[int]:
-    pages_to_rotate = {*range(*PageRange(page_range).indices(num_pages))}
-    return pages_to_rotate
+def convert_range_to_pages(
+    page_range: str, num_pages: int, human_readable: bool = False
+) -> set[int]:
+    return set(select_page_indices(page_range, num_pages, human_readable))
