@@ -15,7 +15,7 @@ Example:
 from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import FloatObject
+from pypdf.generic import FloatObject, RectangleObject
 
 
 def main(pdf: Path, output: Path) -> None:
@@ -24,16 +24,34 @@ def main(pdf: Path, output: Path) -> None:
     for i in range(0, len(reader.pages), 2):
         # pypdf >= 7 only allows merging into pages owned by a writer
         lhs = writer.add_page(reader.pages[i])
+        width = float(lhs.mediabox.width)
+        # Read the original CropBox before expanding the MediaBox. If the
+        # CropBox is implicit, it would otherwise default to the expanded box.
+        left_crop = RectangleObject(lhs.cropbox)
         if i + 1 < len(reader.pages):
             rhs = reader.pages[i + 1]
-            lhs.merge_translated_page(
-                rhs, tx=float(lhs.mediabox.width), ty=0, expand=True
+            right_crop = rhs.cropbox
+            lhs.merge_translated_page(rhs, tx=width, ty=0, expand=True)
+            # Include both visible areas, using the translation just applied.
+            lhs.cropbox = RectangleObject(
+                (
+                    min(left_crop.left, right_crop.left + width),
+                    min(left_crop.bottom, right_crop.bottom),
+                    max(left_crop.right, right_crop.right + width),
+                    max(left_crop.top, right_crop.top),
+                )
             )
         else:
-            # Double the MediaBox width:
-            lhs.mediabox[2] = FloatObject(2 * lhs.mediabox[2])
-        # Double the CropBox width:
-        lhs.cropbox[2] = FloatObject(2 * lhs.cropbox[2])
+            # Extend both boxes by the original page width for the blank half.
+            lhs.mediabox[2] = FloatObject(lhs.mediabox.right + width)
+            lhs.cropbox = RectangleObject(
+                (
+                    left_crop.left,
+                    left_crop.bottom,
+                    left_crop.right + width,
+                    left_crop.top,
+                )
+            )
     with open(output, "wb") as fp:
         writer.write(fp)
     print(f"{output} was created")
