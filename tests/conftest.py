@@ -51,6 +51,26 @@ DOCUMENT_PARTS_SAMPLES = [
 ]
 
 
+# Wrong page ranges for the commands with --human-readable, and a part of the
+# error message
+INVALID_HUMAN_READABLE_RANGES = [
+    pytest.param("0", "page numbers start at 1", id="page-zero"),
+    pytest.param("0-3", "page numbers start at 1", id="range-from-page-zero"),
+    pytest.param("1,0", "page numbers start at 1", id="page-zero-in-list"),
+    pytest.param("11-6", "11-6 is reversed", id="reversed-range"),
+    pytest.param("1,11-6", "11-6 is reversed", id="reversed-range-in-list"),
+    pytest.param("1-", "valid page range", id="open-ended-dash"),
+    pytest.param("5:", "valid page range", id="colon"),
+    pytest.param("-1", "valid page range", id="negative-number"),
+    pytest.param("1,,2", "valid page range", id="empty-list-item"),
+    pytest.param("1,", "valid page range", id="trailing-comma"),
+    pytest.param("1-2-3", "valid page range", id="three-dashed-numbers"),
+    pytest.param("1, 2", "valid page range", id="space-after-comma"),
+    pytest.param(" 1", "valid page range", id="leading-space"),
+    pytest.param("a", "valid page range", id="letter"),
+]
+
+
 def get_outline_titles(outline: Sequence[object]) -> list[str | None]:
     titles: list[str | None] = []
     for item in outline:

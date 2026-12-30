@@ -18,7 +18,11 @@ $ pdfly cat --help
 
  PAGE RANGES are like Python slices.
 
-         Remember, page indices start with zero.
+         Remember, page indices start with zero by default.
+
+         With --human-readable, page numbers start at 1, and ranges use commas
+         and dashes instead of colons. Both ends of a range are included, e.g.
+         1,6-11 means the first page and the 6th through 11th pages.
 
          When using page ranges that start with a negative value a
          two-hyphen symbol -- must be used to separate them from
@@ -52,18 +56,29 @@ $ pdfly cat --help
 
          In case you don't want chapter 10 before chapter 2.
 
+     pdfly cat --human-readable -o output.pdf document.pdf 1,6-11
+
+         Extract the first page and the 6th through 11th pages.
+
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
 │ *    filename         <file>       [required]                                │
 │      fn_pgrgs...      <list[str]>  filenames and/or page ranges              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --output    -o                  <path>  Output file. If omitted, the PDF is  │
-│                                         written to standard output.          │
-│ --password                      <str>   Document's user or owner password.   │
-│ --verbose       --no-verbose    <bool>  show page ranges as they are being   │
-│                                         read                                 │
-│                                         [default: no-verbose]                │
-│ --help                          <bool>  Show this message and exit.          │
+│ --output          -o                  <path>  Output file. If omitted, the   │
+│                                               PDF is written to standard     │
+│                                               output.                        │
+│ --password                            <str>   Document's user or owner       │
+│                                               password.                      │
+│ --verbose             --no-verbose    <bool>  show page ranges as they are   │
+│                                               being read                     │
+│                                               [default: no-verbose]          │
+│ --human-readable                      <bool>  Page numbers start at 1 and    │
+│                                               ranges use commas and dashes,  │
+│                                               e.g. 1,6-11. This changes how  │
+│                                               page numbers are read, not the │
+│                                               output.                        │
+│ --help                                <bool>  Show this message and exit.    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -85,7 +100,17 @@ Get the sixt page of a PDF:
 pdfly cat input.pdf 5 -o out.pdf
 ```
 
-Note that it is `5`, because the page indices always start at 0.
+Note that it is `5`, because the page indices start at 0 by default.
+
+### Use page numbers that start at 1
+
+Get the first page and the 6th through 11th pages of a PDF. With
+`--human-readable`, page numbers start at 1 like in most PDF viewers, and both
+ends of a range are included:
+
+```
+pdfly cat --human-readable -o out.pdf input.pdf 1,6-11
+```
 
 ### Specify a negative index
 

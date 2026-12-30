@@ -7,8 +7,13 @@ import pytest
 from _pytest.capture import CaptureFixture
 from pypdf import PdfReader
 
-from .conftest import RESOURCES_ROOT, run_cli
-from .test_cat import extract_embedded_images
+from .conftest import (
+    INVALID_HUMAN_READABLE_RANGES,
+    RESOURCES_ROOT,
+    plain,
+    run_cli,
+)
+from .test_cat import extract_embedded_images, extract_text_pages
 
 
 def test_rm_incorrect_number_of_args(
@@ -289,3 +294,87 @@ def test_rm_commands(
 
         # Compare the extracted text
         assert extracted_pages == expected
+
+
+@pytest.mark.parametrize(
+    ("page_ranges", "expected"),
+    [
+        pytest.param(["1"], ["2", "3", "4", "5", "6", "7", "8"], id="single"),
+        pytest.param(["3-8"], ["1", "2"], id="dash-range"),
+        pytest.param(["1,4-7"], ["2", "3", "8"], id="comma-list"),
+        pytest.param(["1", "4-7"], ["2", "3", "8"], id="two-arguments"),
+    ],
+)
+def test_rm_human_readable_page_ranges(
+    tmp_path: Path, page_ranges: list[str], expected: list[str]
+) -> None:
+    """Rm --human-readable counts pages from 1 and includes both ends."""
+    output_pdf = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        [
+            "rm",
+            "--human-readable",
+            "-o",
+            str(output_pdf),
+            str(RESOURCES_ROOT / "input8.pdf"),
+            *page_ranges,
+        ]
+    )
+
+    assert exit_code == 0
+    pages = [text.strip() for text in extract_text_pages(output_pdf)]
+    assert pages == expected
+
+
+def test_rm_human_readable_page_ranges_of_two_files(
+    pdf_file_abc: Path, tmp_path: Path
+) -> None:
+    """Rm --human-readable applies page ranges to the file before them."""
+    output_pdf = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        [
+            "rm",
+            "--human-readable",
+            str(RESOURCES_ROOT / "input8.pdf"),
+            "1,3-8",
+            str(pdf_file_abc),
+            "2-25",
+            "-o",
+            str(output_pdf),
+        ]
+    )
+
+    assert exit_code == 0
+    pages = [text.strip() for text in extract_text_pages(output_pdf)]
+    assert pages == ["2", "a", "z"]
+
+
+@pytest.mark.parametrize(
+    ("page_range", "message"), INVALID_HUMAN_READABLE_RANGES
+)
+def test_rm_human_readable_rejects_invalid_ranges(
+    capsys: CaptureFixture[str],
+    tmp_path: Path,
+    page_range: str,
+    message: str,
+) -> None:
+    """Rm --human-readable explains what is wrong with a page range."""
+    output_pdf = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        [
+            "rm",
+            "--human-readable",
+            "-o",
+            str(output_pdf),
+            str(RESOURCES_ROOT / "input8.pdf"),
+            "--",
+            page_range,
+        ]
+    )
+
+    assert exit_code == 2
+    assert message in plain(capsys.readouterr().err)
+    assert not output_pdf.exists()

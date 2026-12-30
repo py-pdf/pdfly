@@ -63,6 +63,18 @@ class PdflyGroup(TyperGroup):
             raise
 
 
+# Shared by all commands that take page numbers
+HumanReadableOption = Annotated[
+    bool,
+    typer.Option(
+        "--human-readable",
+        help="Page numbers start at 1 and ranges use commas and dashes,"
+        " e.g. 1,6-11. This changes how page numbers are read,"
+        " not the output.",
+    ),
+]
+
+
 entry_point = typer.Typer(
     cls=PdflyGroup,
     add_completion=False,
@@ -165,9 +177,15 @@ def cat(
     verbose: bool = typer.Option(
         False, help="show page ranges as they are being read"
     ),
+    human_readable: HumanReadableOption = False,
 ) -> None:
     pdfly.cat.main(
-        filename, fn_pgrgs, output=output, verbose=verbose, password=password
+        filename,
+        fn_pgrgs,
+        output=output,
+        verbose=verbose,
+        password=password,
+        human_readable=human_readable,
     )
 
 
@@ -280,8 +298,9 @@ def extract_images(
             resolve_path=True,
         ),
     ] = None,
+    human_readable: HumanReadableOption = False,
 ) -> None:
-    pdfly.extract_images.main(pdf, pgrgs, output_dir)
+    pdfly.extract_images.main(pdf, pgrgs, output_dir, human_readable)
 
 
 @entry_point.command(name="extract-links", help=pdfly.extract_links.__doc__)
@@ -382,11 +401,13 @@ def pagemeta(
         help="output format",
         show_default=True,
     ),
+    human_readable: HumanReadableOption = False,
 ) -> None:
     pdfly.pagemeta.main(
         pdf,
         page_index,
         output,
+        human_readable,
     )
 
 
@@ -407,8 +428,9 @@ def rm(
     verbose: bool = typer.Option(
         False, help="show page ranges as they are being read"
     ),
+    human_readable: HumanReadableOption = False,
 ) -> None:
-    pdfly.rm.main(filename, fn_pgrgs, output, verbose)
+    pdfly.rm.main(filename, fn_pgrgs, output, verbose, human_readable)
 
 
 @entry_point.command(name="rotate", help=pdfly.rotate.__doc__)
@@ -424,8 +446,9 @@ def rotate(
     degrees: Annotated[int, typer.Argument(..., help="degrees to rotate")],
     pgrgs: Annotated[str, typer.Argument(..., help="page range")] = ":",
     output: Path = typer.Option(..., "-o", "--output"),  # noqa
+    human_readable: HumanReadableOption = False,
 ) -> None:
-    pdfly.rotate.main(filename, output, degrees, pgrgs)
+    pdfly.rotate.main(filename, output, degrees, pgrgs, human_readable)
 
 
 @entry_point.command(name="sign", help=pdfly.sign.__doc__)

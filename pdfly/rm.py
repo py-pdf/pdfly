@@ -6,7 +6,11 @@ A file not followed by a page range means all the pages of the file.
 
 PAGE RANGES are like Python slices.
 
-        Remember, page indices start with zero.
+        Remember, page indices start with zero by default.
+
+        With --human-readable, page numbers start at 1, and ranges use commas
+        and dashes instead of colons. Both ends of a range are included, e.g.
+        1,6-11 means the first page and the 6th through 11th pages.
 
         When using page ranges that start with a negative value a
         two-hyphen symbol -- must be used to separate them from
@@ -43,6 +47,10 @@ Examples
 
         Save only the 7th page of report.pdf to output.pdf.
 
+    pdfly rm --human-readable -o output.pdf document.pdf 1,6-11
+
+        Remove the first page and the 6th through 11th pages.
+
 """
 
 from pathlib import Path
@@ -51,6 +59,17 @@ from pdfly.cat import main as cat_main
 
 
 def main(
-    filename: Path, fn_pgrgs: list[str], output: Path, verbose: bool
+    filename: Path,
+    fn_pgrgs: list[str],
+    output: Path,
+    verbose: bool,
+    human_readable: bool = False,
 ) -> None:
-    cat_main(filename, fn_pgrgs, output, verbose, inverted_page_selection=True)
+    cat_main(
+        filename,
+        fn_pgrgs,
+        output,
+        verbose,
+        inverted_page_selection=True,
+        human_readable=human_readable,
+    )

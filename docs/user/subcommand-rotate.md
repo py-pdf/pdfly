@@ -22,11 +22,18 @@ $ pdfly rotate --help
      pdfly rotate --output output.pdf input.pdf 90 -- -1
          Rotate last page by 90 degrees (clockwise)
 
+     pdfly rotate --human-readable --output output.pdf input.pdf 90 1,6-11
+         Rotate the first page and the 6th through 11th pages
+
  A file not followed by a page range (PGRGS) means all the pages of the file.
 
  PAGE RANGES are like Python slices.
 
-         Remember, page indices start with zero.
+         Remember, page indices start with zero by default.
+
+         With --human-readable, page numbers start at 1, and ranges use commas
+         and dashes instead of colons. Both ends of a range are included, e.g.
+         1,6-11 means the first page and the 6th through 11th pages.
 
          When using page ranges that start with a negative value a
          two-hyphen symbol -- must be used to separate them from
@@ -52,8 +59,12 @@ $ pdfly rotate --help
 │      pgrgs         <str>   page range [default: :]                           │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ *  --output  -o      <path>  [required]                                      │
-│    --help            <bool>  Show this message and exit.                     │
+│ *  --output          -o      <path>  [required]                              │
+│    --human-readable          <bool>  Page numbers start at 1 and ranges use  │
+│                                      commas and dashes, e.g. 1,6-11. This    │
+│                                      changes how page numbers are read, not  │
+│                                      the output.                             │
+│    --help                    <bool>  Show this message and exit.             │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -81,4 +92,13 @@ Rotate last page from `input.pdf` by 90 degrees (clockwise) and write the result
 
 ```
 pdfly rotate --output output.pdf input.pdf 90 -- -1
+```
+
+### Use page numbers that start at 1
+
+Rotate the first page and the 6th through 11th pages from `input.pdf`. With
+`--human-readable`, page numbers start at 1 and both ends of a range are included.
+
+```
+pdfly rotate --human-readable --output output.pdf input.pdf 90 1,6-11
 ```

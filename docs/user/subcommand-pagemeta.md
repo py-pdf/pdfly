@@ -10,13 +10,27 @@ $ pdfly pagemeta --help
 
  Give details about a single page.
 
+ The page index starts with zero by default. With --human-readable, page
+ numbers start at 1.
+
+ Example:
+     pdfly pagemeta input.pdf 0
+         Show the details of the first page
+
+     pdfly pagemeta --human-readable input.pdf 1
+         Show the details of the first page, too
+
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
 │ *    pdf             <file>  [required]                                      │
 │ *    page_index      <int>   [required]                                      │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --output  -o      <json|text>  output format [default: text]                 │
-│ --help            <bool>       Show this message and exit.                   │
+│ --output          -o      <json|text>  output format [default: text]         │
+│ --human-readable          <bool>       Page numbers start at 1 and ranges    │
+│                                        use commas and dashes, e.g. 1,6-11.   │
+│                                        This changes how page numbers are     │
+│                                        read, not the output.                 │
+│ --help                    <bool>       Show this message and exit.           │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -53,4 +67,10 @@ Get the same metadata in `json` format.
 pdfly pagemeta document.pdf 100 -o json
 
     {"mediabox":[0.0,0.0,504.0,661.5],"cropbox":[0.0,0.0,504.0,661.5],"artbox":[0.0,0.0,504.0,661.5],"bleedbox":[0.0,0.0,504.0,661.5],"annotations":19}
+```
+
+Get the metadata of the same page with a page number that starts at 1.
+
+```
+pdfly pagemeta --human-readable document.pdf 101
 ```
