@@ -549,7 +549,24 @@ def x2pdf(
             writable=True,
         ),
     ],
+    page_format: Annotated[
+        str | None,
+        typer.Option(
+            "--format",
+            help=(
+                "Output page format, e.g. A4, A4-landscape, Letter, Legal, "
+                "or WxH in mm (e.g. 210x297)."
+            ),
+        ),
+    ] = None,
 ) -> None:
-    exit_code = pdfly.x2pdf.main(x, output)
+    if page_format is not None:
+        try:
+            pdfly.x2pdf.parse_page_format(page_format)
+        except ValueError as err:
+            raise typer.BadParameter(
+                str(err), param_hint="'--format'"
+            ) from err
+    exit_code = pdfly.x2pdf.main(x, output, page_format=page_format)
     if exit_code:
         raise typer.Exit(code=exit_code)
