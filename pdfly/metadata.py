@@ -139,8 +139,13 @@ def main(pdf: Path, output: OutputOptions) -> None:
             pdf_file_version=reader.pdf_header,
             page_layout=reader.page_layout,
             attachments=str(list(reader.attachments.keys())),
-            id1=pdf_id[0] if pdf_id is not None else None,
-            id2=pdf_id[1] if pdf_id is not None and len(pdf_id) >= 2 else None,
+            # pypdf decodes strings which look like text, but /ID is binary data
+            id1=pdf_id[0].original_bytes if pdf_id is not None else None,
+            id2=(
+                pdf_id[1].original_bytes
+                if pdf_id is not None and len(pdf_id) >= 2
+                else None
+            ),
             # OS Info
             file_permissions=f"{stat.filemode(pdf_stat.st_mode)}",
             file_size=pdf_stat.st_size,

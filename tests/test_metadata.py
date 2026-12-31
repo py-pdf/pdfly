@@ -112,6 +112,21 @@ def test_meta_json_with_info(
     assert meta["file_size"] == pdf_with_info.stat().st_size
 
 
+def test_meta_json_pdf_id(capsys: pytest.CaptureFixture[str]) -> None:
+    """
+    The JSON output of meta contains the exact bytes of the PDF ID.
+
+    pypdf decodes strings which look like text, even though the /ID entries
+    are binary data.
+    """
+    exit_code, out, err = run_meta(RESOURCES_ROOT / "jpeg.pdf", "json", capsys)
+
+    assert exit_code == 0, err
+    meta = json.loads(out)
+    assert meta["id1"] == "da69d8ed038a0c7b78ce934d423b3b46"
+    assert meta["id2"] == "da69d8ed038a0c7b78ce934d423b3b46"
+
+
 def test_meta_json_without_info(
     pdf_without_info: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
