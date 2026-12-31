@@ -22,6 +22,8 @@ $ pdfly x2pdf --help
 ╰─────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ───────────────────────────────────────────────────────────────────╮
 │ *  --output  -o      <path>  [required]                                     │
+│    --format          <text>  Output page format, e.g. A4, A4-landscape,     │
+│                              Letter, Legal, or WxH in mm (e.g. 210x297).    │
 │    --help            <bool>  Show this message and exit.                    │
 ╰─────────────────────────────────────────────────────────────────────────────╯
 ```
@@ -56,3 +58,7 @@ $ ls -lh
 -rw-rw-r-- 1 user user 15K Sep 17 21:49 image2.jpg
 -rw-rw-r-- 1 user user 64K Sep 17 22:48 out.pdf
 ```
+
+### Set output page format
+
+

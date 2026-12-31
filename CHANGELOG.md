@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## Unreleased
+
+### New Features (ENH)
+- Add --format option to x2pdf (#361)
+
 ## Version 0.8.0, 2026-12-27
 
 ### New Features (ENH)

@@ -250,3 +250,107 @@ def test_x2pdf_applies_exif_orientation(
     image = page.images[0].image
     assert image is not None
     assert image.format == "JPEG"  # embedded without re-encoding
+
+
+@pytest.mark.parametrize(
+    ("page_format", "expected_size"),
+    [
+        pytest.param("A4", (595.28, 841.89), id="a4-default-portrait"),
+        pytest.param("a4-portrait", (595.28, 841.89), id="a4-portrait"),
+        pytest.param("A4-landscape", (841.89, 595.28), id="a4-landscape"),
+        pytest.param("Letter", (612.0, 792.0), id="letter"),
+        pytest.param("letter-landscape", (792.0, 612.0), id="letter-land"),
+        pytest.param("Legal", (612.0, 1008.0), id="legal"),
+        pytest.param("B5", (498.90, 708.66), id="iso-b5"),
+        pytest.param("c4-landscape", (918.43, 649.13), id="iso-c4-landscape"),
+        pytest.param("210x297", (595.28, 841.89), id="custom-mm"),
+        pytest.param("100.5x200.5", (284.88, 568.35), id="custom-float-mm"),
+    ],
+)
+def test_x2pdf_format_sets_page_size(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    page_format: str,
+    expected_size: tuple[float, float],
+) -> None:
+    """x2pdf --format sets the output page size for images and PDFs."""
+    img = create_input_file(tmp_path, "img.jpg", [400])
+    pdf_in = create_input_file(tmp_path, "doc.pdf", [300, 500])
+    output = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        [
+            "x2pdf",
+            str(img),
+            str(pdf_in),
+            "--format",
+            page_format,
+            "--output",
+            str(output),
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert exit_code == 0, captured
+    pages = PdfReader(output).pages
+    assert len(pages) == 3
+    for page in pages:
+        assert float(page.mediabox.width) == pytest.approx(
+            expected_size[0], abs=0.1
+        )
+        assert float(page.mediabox.height) == pytest.approx(
+            expected_size[1], abs=0.1
+        )
+
+
+def test_x2pdf_format_preserves_jpeg_and_exif(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    """x2pdf --format fits EXIF-rotated JPEGs without re-encoding."""
+    photo = tmp_path / "photo.jpg"
+    exif = Image.Exif()
+    exif[ExifTags.Base.Orientation] = 6
+    Image.new("RGB", (400, 300), "white").save(photo, exif=exif)
+    output = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        ["x2pdf", str(photo), "--format", "A4", "--output", str(output)]
+    )
+
+    captured = capsys.readouterr()
+    assert exit_code == 0, captured
+    page = PdfReader(output).pages[0]
+    assert float(page.mediabox.width) == pytest.approx(595.28, abs=0.1)
+    assert float(page.mediabox.height) == pytest.approx(841.89, abs=0.1)
+    image = page.images[0].image
+    assert image is not None
+    assert image.format == "JPEG"
+
+
+@pytest.mark.parametrize(
+    "bad_format",
+    [
+        pytest.param("unknown", id="unknown-name"),
+        pytest.param("A11", id="out-of-range-iso"),
+        pytest.param("A4-diagonal", id="bad-orientation"),
+        pytest.param("0x297", id="zero-dimension"),
+        pytest.param("210x", id="incomplete-custom"),
+    ],
+)
+def test_x2pdf_invalid_format(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    bad_format: str,
+) -> None:
+    """x2pdf rejects invalid --format values with a CLI error."""
+    img = create_input_file(tmp_path, "img.jpg", [200])
+    output = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        ["x2pdf", str(img), "--format", bad_format, "--output", str(output)]
+    )
+
+    captured = capsys.readouterr()
+    assert exit_code != 0, captured
+    assert not output.exists()
