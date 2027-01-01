@@ -4,6 +4,9 @@ Define how the CLI should behave.
 Subcommands are added here.
 """
 
+import os
+import sys
+from io import TextIOWrapper
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -41,10 +44,26 @@ def version_callback(value: bool) -> None:
         raise typer.Exit
 
 
+def use_utf8_for_redirected_output() -> None:
+    """
+    Write UTF-8 if the output goes to a file or a pipe.
+
+    Before Python 3.15, Windows uses a legacy code page such as cp1252 there,
+    so printing any other character raises a UnicodeEncodeError.
+    """
+    if (
+        isinstance(sys.stdout, TextIOWrapper)
+        and not sys.stdout.isatty()
+        and not os.environ.get("PYTHONIOENCODING")
+    ):
+        sys.stdout.reconfigure(encoding="utf-8", errors=sys.stdout.errors)
+
+
 class PdflyGroup(TyperGroup):
     """Show a hint instead of a traceback for password-protected PDFs."""
 
     def invoke(self, ctx: Any) -> Any:  # noqa: ANN401
+        use_utf8_for_redirected_output()
         try:
             return super().invoke(ctx)
         except Exception as error:
