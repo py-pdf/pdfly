@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from pypdf import PdfReader, PdfWriter
+from pypdf.generic import RectangleObject
 
 from pdfly import booklet
 
@@ -171,6 +172,30 @@ def page_words(filename: str) -> list[list[str]]:
 def page_words_of(expected: str) -> list[list[str]]:
     """Parse an expectation with one line per output page."""
     return [line.split() for line in expected.splitlines()]
+
+
+def test_booklet_cropped_pages(tmp_path: Path) -> None:
+    """
+    Booklet shows the whole visible area of cropped pages.
+
+    The CropBox of each sheet covers the CropBoxes of both its pages,
+    so the right page is not cut off.
+    """
+    input_pdf = tmp_path / "cropped.pdf"
+    writer = PdfWriter()
+    for _ in range(4):
+        page = writer.add_blank_page(width=612, height=792)
+        page.cropbox = RectangleObject((50, 50, 562, 742))
+    writer.write(input_pdf)
+
+    exit_code = run_cli(
+        ["booklet", str(input_pdf), str(tmp_path / "output.pdf")]
+    )
+
+    assert exit_code == 0
+    for sheet in PdfReader(tmp_path / "output.pdf").pages:
+        assert sheet.mediabox == RectangleObject((0, 0, 1224, 792))
+        assert sheet.cropbox == RectangleObject((50, 50, 1174, 742))
 
 
 def test_booklet_rotated_centerfold(tmp_path: Path) -> None:

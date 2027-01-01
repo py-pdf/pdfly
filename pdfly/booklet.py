@@ -25,7 +25,7 @@ from pypdf import (
     PdfReader,
     PdfWriter,
 )
-from pypdf.generic import FloatObject, RectangleObject
+from pypdf.generic import RectangleObject
 
 
 def main(
@@ -62,15 +62,27 @@ def main(
         for lhs, rhs in page_iter(len(pages)):
             # pypdf >= 7 only allows merging into pages owned by a writer
             sheet = writer.add_page(pages[lhs])
+            tx = float(sheet.mediabox.width)
+            # Read the CropBox before expanding the MediaBox, as a page
+            # without a CropBox would otherwise get the expanded one.
+            left_crop = RectangleObject(sheet.cropbox)
+            right_crop = pages[rhs].cropbox
             sheet.merge_translated_page(
                 page2=pages[rhs],
-                tx=sheet.mediabox.width,
+                tx=tx,
                 ty=0,
                 expand=True,
                 over=True,
             )
-            # Double the CropBox width:
-            sheet.cropbox[2] = FloatObject(2 * sheet.cropbox[2])
+            # Show the visible areas of both pages:
+            sheet.cropbox = RectangleObject(
+                (
+                    min(left_crop.left, right_crop.left + tx),
+                    min(left_crop.bottom, right_crop.bottom),
+                    max(left_crop.right, right_crop.right + tx),
+                    max(left_crop.top, right_crop.top),
+                )
+            )
 
         # If a centerfold was required, it is already
         # present as a pair of blank pages. If the user
