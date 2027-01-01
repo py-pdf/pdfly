@@ -2,7 +2,8 @@ from contextlib import chdir
 from pathlib import Path
 
 import pytest
-from pypdf import PdfReader
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import RectangleObject
 
 from .conftest import RESOURCES_ROOT, run_cli
 
@@ -105,3 +106,27 @@ def test_up2_odd_page_number(
 
     out_reader = PdfReader(out_file_path)
     assert len(out_reader.pages) == (len(in_reader.pages) + 1) / 2
+
+
+def test_up2_different_page_widths_cropbox(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """2-up keeps the right page visible when page widths differ."""
+    input_path = tmp_path / "mixed.pdf"
+    output_path = tmp_path / "out.pdf"
+    writer = PdfWriter()
+    for width in (100, 200):
+        page = writer.add_blank_page(width=width, height=200)
+        page.cropbox = RectangleObject(page.mediabox)
+    with open(input_path, "wb") as fp:
+        writer.write(fp)
+
+    exit_code = run_cli(["2-up", str(input_path), str(output_path)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0, captured
+    assert not captured.err
+
+    page = PdfReader(output_path).pages[0]
+    assert page.mediabox == RectangleObject((0, 0, 300, 200))
+    assert page.cropbox == RectangleObject((0, 0, 300, 200))

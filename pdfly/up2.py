@@ -15,7 +15,7 @@ Example:
 from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import FloatObject
+from pypdf.generic import FloatObject, RectangleObject
 
 
 def main(pdf: Path, output: Path) -> None:
@@ -26,14 +26,21 @@ def main(pdf: Path, output: Path) -> None:
         lhs = writer.add_page(reader.pages[i])
         if i + 1 < len(reader.pages):
             rhs = reader.pages[i + 1]
-            lhs.merge_translated_page(
-                rhs, tx=float(lhs.mediabox.width), ty=0, expand=True
+            tx = float(lhs.mediabox.width)
+            lhs.merge_translated_page(rhs, tx=tx, ty=0, expand=True)
+            # CropBox needs to cover the translated right-hand page too.
+            lhs.cropbox = RectangleObject(
+                (
+                    min(lhs.cropbox.left, rhs.cropbox.left + tx),
+                    min(lhs.cropbox.bottom, rhs.cropbox.bottom),
+                    max(lhs.cropbox.right, rhs.cropbox.right + tx),
+                    max(lhs.cropbox.top, rhs.cropbox.top),
+                )
             )
         else:
-            # Double the MediaBox width:
+            # Double the MediaBox and CropBox width:
             lhs.mediabox[2] = FloatObject(2 * lhs.mediabox[2])
-        # Double the CropBox width:
-        lhs.cropbox[2] = FloatObject(2 * lhs.cropbox[2])
+            lhs.cropbox[2] = FloatObject(2 * lhs.cropbox[2])
     with open(output, "wb") as fp:
         writer.write(fp)
     print(f"{output} was created")
