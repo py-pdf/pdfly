@@ -24,13 +24,12 @@ $ pdfly extract-text --help
 
 ## Examples
 
-Extract the text from the 10th page of `document.pdf`, redirecting the output into `page.txt`.
+Extract the text from the 10th page of `document.pdf`, redirecting the output into `page.txt`. pdfly encodes redirected output as UTF-8, unless the environment variable `PYTHONIOENCODING` is set. Windows PowerShell 5.1 re-encodes it, which can garble non-ASCII characters, so use `-o` there as shown below.
 
 ```
 pdfly cat document.pdf 9 -o page.pdf
 
-pdfly extract-text page.pdf
-
+pdfly extract-text page.pdf > page.txt
 ```
 
 Write the text of `document.pdf` to `document.txt`. An existing file is overwritten.

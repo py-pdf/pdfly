@@ -1,10 +1,12 @@
 import importlib
 import runpy
 import sys
+from io import BytesIO, TextIOWrapper
 from pathlib import Path
 from subprocess import check_output, run
 
 import pytest
+from fpdf import FPDF
 from pypdf import PdfWriter
 from pypdf import __version__ as pypdf_version
 from pypdf.errors import FileNotDecryptedError
@@ -135,3 +137,74 @@ def test_other_errors_are_not_swallowed(
 
     with pytest.raises(ValueError, match="unrelated"):
         run_cli(["version"])
+
+
+class Terminal(TextIOWrapper):
+    def isatty(self) -> bool:
+        return True
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param(["extract-text"], id="extract-text"),
+        pytest.param(["meta"], id="meta-text"),
+        pytest.param(["meta", "-o", "json"], id="meta-json"),
+    ],
+)
+def test_redirected_output_is_utf8(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, arguments: list[str]
+) -> None:
+    """
+    Redirected output can contain characters outside the legacy code page.
+
+    Before Python 3.15, Windows uses a code page such as cp1252 if the output
+    goes to a file or a pipe. It has no character for U+2217.
+    """
+    pdf = FPDF()
+    pdf.set_title("2 \u2217 3")
+    pdf.add_page()
+    pdf.set_font("symbol")
+    pdf.cell(text="2 * 3")  # The symbol font shows * as U+2217
+    input_pdf = tmp_path / "input.pdf"
+    pdf.output(str(input_pdf))
+    buffer = BytesIO()
+    monkeypatch.delenv("PYTHONIOENCODING", raising=False)
+    monkeypatch.setattr(sys, "stdout", TextIOWrapper(buffer, "cp1252"))
+
+    exit_code = run_cli([*arguments, str(input_pdf)])
+
+    sys.stdout.flush()
+    assert exit_code == 0
+    assert "2 \u2217 3" in buffer.getvalue().decode("utf-8")
+
+
+@pytest.mark.parametrize(
+    ("stream_class", "io_encoding"),
+    [
+        pytest.param(Terminal, "", id="terminal"),
+        pytest.param(TextIOWrapper, "cp1252", id="PYTHONIOENCODING"),
+    ],
+)
+def test_output_keeps_intended_encoding(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    stream_class: type[TextIOWrapper],
+    io_encoding: str,
+) -> None:
+    """The encoding of a terminal or of PYTHONIOENCODING is not changed."""
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("helvetica")
+    pdf.cell(text="café")
+    input_pdf = tmp_path / "input.pdf"
+    pdf.output(str(input_pdf))
+    buffer = BytesIO()
+    monkeypatch.setenv("PYTHONIOENCODING", io_encoding)
+    monkeypatch.setattr(sys, "stdout", stream_class(buffer, "cp1252"))
+
+    exit_code = run_cli(["extract-text", str(input_pdf)])
+
+    sys.stdout.flush()
+    assert exit_code == 0
+    assert buffer.getvalue().decode("cp1252").strip() == "café"
