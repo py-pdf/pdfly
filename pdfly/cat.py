@@ -82,6 +82,7 @@ def main(
             reader = PdfReader(in_fs[filepath])
             if (
                 password is not None
+                and reader.is_encrypted
                 and reader.decrypt(password) == PasswordType.NOT_DECRYPTED
             ):
                 console.print(

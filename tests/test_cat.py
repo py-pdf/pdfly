@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pypdf import PageRange, PdfReader
+from pypdf import PageRange, PdfReader, PdfWriter
 
 from pdfly.cat import group_page_ranges_by_file
 
@@ -330,6 +330,43 @@ def test_cat_decrypt_with_password_ok(
     assert not captured.err
     reader = PdfReader(tmp_path / "out.pdf")
     assert len(reader.pages) == 1
+
+
+@pytest.mark.parametrize(
+    ("order", "expected_widths"),
+    [
+        pytest.param(("plain", "encrypted"), [100, 200], id="plain-first"),
+        pytest.param(("encrypted", "plain"), [200, 100], id="encrypted-first"),
+        pytest.param(("plain",), [100], id="plain-only"),
+    ],
+)
+def test_cat_password_with_unencrypted_inputs(
+    tmp_path: Path, order: tuple[str, ...], expected_widths: list[int]
+) -> None:
+    """Cat accepts unencrypted inputs even when a password is supplied."""
+    plain = PdfWriter()
+    plain.add_blank_page(width=100, height=100)
+    plain.write(tmp_path / "plain.pdf")
+    encrypted = PdfWriter()
+    encrypted.add_blank_page(width=200, height=100)
+    encrypted.encrypt("secret", algorithm="AES-256")
+    encrypted.write(tmp_path / "encrypted.pdf")
+    output = tmp_path / "out.pdf"
+
+    exit_code = run_cli(
+        [
+            "cat",
+            "--password=secret",
+            *(str(tmp_path / f"{kind}.pdf") for kind in order),
+            "--output",
+            str(output),
+        ]
+    )
+
+    assert exit_code == 0
+    reader = PdfReader(output)
+    assert not reader.is_encrypted
+    assert [page.mediabox.width for page in reader.pages] == expected_widths
 
 
 def test_cat_decrypt_with_password_ko(
