@@ -12,6 +12,7 @@ from .conftest import RESOURCES_ROOT, run_cli
 def test_extract_annotated_pages_input8(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """By default, annotated pages go to a file named after the input."""
     # The default output is written next to the input file,
     # so we work on a copy to keep the resources/ directory clean:
     input_pdf = tmp_path / "input8.pdf"
@@ -32,6 +33,7 @@ def test_extract_annotated_pages_input8(
 def test_extract_annotated_pages_skips_links(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """Pages that only have links do not count as annotated pages."""
     pdf = FPDF()
     pdf.set_font("helvetica")
     pdf.add_page()  # only a link: not considered annotated

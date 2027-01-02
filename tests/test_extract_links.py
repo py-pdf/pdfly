@@ -12,6 +12,7 @@ from .conftest import RESOURCES_ROOT, run_cli
 def test_extract_links(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """Extract-links prints the URIs of the links in a PDF."""
     with chdir(tmp_path):
         run_cli(
             [
@@ -27,6 +28,7 @@ def test_extract_links(
 def test_extract_links_json(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """Extract-links can print all links as JSON."""
     with chdir(tmp_path):
         run_cli(
             [
@@ -45,6 +47,11 @@ def test_extract_links_json(
 def test_extract_links_keeps_first_rect_per_page(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """
+    A URI that is linked repeatedly on a page is listed once for that page.
+
+    The entry has the rectangle of the first link to that URI on the page.
+    """
     pdf = tmp_path / "links.pdf"
     writer = PdfWriter()
     uri = "https://example.com/"

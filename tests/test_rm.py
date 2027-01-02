@@ -14,32 +14,12 @@ from .test_cat import extract_embedded_images
 def test_rm_incorrect_number_of_args(
     capsys: CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """Rm reports a missing page range as a usage error."""
     with chdir(tmp_path):
         exit_code = run_cli(["rm", str(RESOURCES_ROOT / "box.pdf")])
     assert exit_code == 2
     captured = capsys.readouterr()
     assert "Missing" in captured.err
-
-
-def test_rm_subset_ok(capsys: CaptureFixture[str], tmp_path: Path) -> None:
-    with chdir(tmp_path):
-        exit_code = run_cli(
-            [
-                "rm",
-                str(RESOURCES_ROOT / "GeoBase_NHNC1_Data_Model_UML_EN.pdf"),
-                "13:15",
-                "--output",
-                "./out.pdf",
-            ]
-        )
-    captured = capsys.readouterr()
-    assert exit_code == 0, captured
-    assert not captured.err
-    inp_reader = PdfReader(
-        RESOURCES_ROOT / "GeoBase_NHNC1_Data_Model_UML_EN.pdf"
-    )
-    out_reader = PdfReader(tmp_path / "out.pdf")
-    assert len(out_reader.pages) == len(inp_reader.pages) - 2
 
 
 @pytest.mark.parametrize(
@@ -105,11 +85,18 @@ def test_output_is_input(
 
 @pytest.mark.parametrize(
     "page_range",
-    ["a", "-", "1-", "1-1-1", "1:1:1:1"],
+    [
+        pytest.param("a", id="letter"),
+        pytest.param("-", id="only-dash"),
+        pytest.param("1-", id="open-ended-dash"),
+        pytest.param("1-1-1", id="three-dashed-numbers"),
+        pytest.param("1:1:1:1", id="four-slice-parts"),
+    ],
 )
 def test_rm_subset_invalid_args(
     capsys: CaptureFixture[str], tmp_path: Path, page_range: str
 ) -> None:
+    """Rm rejects malformed page ranges with an error message."""
     with chdir(tmp_path):
         exit_code = run_cli(
             [
@@ -128,6 +115,7 @@ def test_rm_subset_invalid_args(
 def test_rm_subset_warn_on_missing_pages(
     capsys: CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """Rm warns about a page number that the file does not have."""
     with chdir(tmp_path):
         exit_code = run_cli(
             [
@@ -146,6 +134,7 @@ def test_rm_subset_warn_on_missing_pages(
 def test_rm_subset_ensure_reduced_size(
     tmp_path: Path, two_pages_pdf_filepath: Path
 ) -> None:
+    """Rm removes a single page from a file with one image per page."""
     exit_code = run_cli(
         [
             "rm",
@@ -181,6 +170,7 @@ def test_rm_combine_files(
     tmp_path: Path,
     capsys: CaptureFixture[str],
 ) -> None:
+    """Rm combines the remaining pages of several files in the given order."""
     with chdir(tmp_path):
         output_pdf_path = tmp_path / "out.pdf"
 
@@ -243,26 +233,37 @@ def test_rm_combine_files(
 @pytest.mark.parametrize(
     ("page_range", "expected"),
     [
-        ("22", [str(el) for el in range(100) if el != 22]),
-        ("0:3", [str(el) for el in range(3, 100)]),
-        (":3", [str(el) for el in range(3, 100)]),
-        (":", []),
-        ("5:", ["0", "1", "2", "3", "4"]),
-        ("::2", [str(el) for el in list(range(100))[1::2]]),
-        (
+        pytest.param(
+            "22", [str(el) for el in range(100) if el != 22], id="single-page"
+        ),
+        pytest.param(
+            "0:3", [str(el) for el in range(3, 100)], id="start-and-stop"
+        ),
+        pytest.param(":3", [str(el) for el in range(3, 100)], id="stop-only"),
+        pytest.param(":", [], id="all-pages"),
+        pytest.param("5:", ["0", "1", "2", "3", "4"], id="start-only"),
+        pytest.param(
+            "::2",
+            [str(el) for el in list(range(100))[1::2]],
+            id="every-second-page",
+        ),
+        pytest.param(
             "1:10:2",
             [str(el) for el in list(range(0, 10, 2)) + list(range(10, 100))],
+            id="start-stop-and-step",
         ),
-        ("::1", []),
-        ("::-1", []),
+        pytest.param("::1", [], id="step-of-one"),
+        pytest.param("::-1", [], id="reversed"),
     ],
 )
 def test_rm_commands(
+    capsys: CaptureFixture[str],
     pdf_file_100: Path,
     tmp_path: Path,
     page_range: str,
     expected: list[str],
 ) -> None:
+    """Rm removes the same pages as a Python slice with the same notation."""
     with chdir(tmp_path):
         output_pdf_path = tmp_path / "out.pdf"
 
@@ -279,6 +280,7 @@ def test_rm_commands(
 
         # Check if the command was successful
         assert exit_code == 0
+        assert not capsys.readouterr().err
 
         # Extract text from the original and modified PDFs
         extracted_pages = []

@@ -26,7 +26,7 @@ def content_streams(reader: PdfReader) -> list[StreamObject]:
 @pytest.mark.parametrize(
     "input_pdf_filepath",
     [
-        pytest.param(path, id=path.parent.name)
+        pytest.param(path, id=path.stem)
         for path in SAMPLE_FILES
         if path.parent.name
         not in (
@@ -45,6 +45,7 @@ def test_uncompress_all_sample_files(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """Uncompress removes the stream filters and keeps the page contents."""
     output_pdf_filepath = tmp_path / "uncompressed_output.pdf"
 
     exit_code = run_cli(
@@ -73,14 +74,19 @@ def test_uncompress_all_sample_files(
 
 
 def test_uncompress_found_sample_files() -> None:
-    # Guard against the sample-files submodule not being checked out,
-    # which would silently skip test_uncompress_all_sample_files
+    """
+    The sample files for the uncompress tests are available.
+
+    If the sample-files submodule is not checked out,
+    test_uncompress_all_sample_files would be skipped silently.
+    """
     assert len(SAMPLE_FILES) > 10
 
 
 def test_uncompress_page_without_contents(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Uncompress supports pages without contents."""
     input_pdf = tmp_path / "blank.pdf"
     writer = PdfWriter()
     writer.add_blank_page(width=100, height=100)

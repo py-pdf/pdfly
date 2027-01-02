@@ -90,6 +90,7 @@ def run_meta(
 def test_meta_json_with_info(
     pdf_with_info: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """The JSON output of meta contains all document information."""
     exit_code, out, err = run_meta(pdf_with_info, "json", capsys)
 
     assert exit_code == 0, err
@@ -114,6 +115,7 @@ def test_meta_json_with_info(
 def test_meta_json_without_info(
     pdf_without_info: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """The JSON output of meta has empty values if a PDF has no metadata."""
     exit_code, out, err = run_meta(pdf_without_info, "json", capsys)
 
     assert exit_code == 0, err
@@ -130,6 +132,11 @@ def test_meta_json_without_info(
 def test_meta_json_encrypted(
     encrypted_pdf: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """
+    The JSON output of meta describes the encryption without a password.
+
+    The number of pages is unknown without the password.
+    """
     exit_code, out, err = run_meta(encrypted_pdf, "json", capsys)
 
     assert exit_code == 0, err
@@ -148,6 +155,11 @@ def test_meta_json_encrypted(
 def test_meta_text_with_info(
     pdf_with_info: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """
+    The text output of meta contains all document information.
+
+    An unencrypted PDF is shown as having all permissions.
+    """
     exit_code, out, err = run_meta(pdf_with_info, "text", capsys)
 
     assert exit_code == 0, err
@@ -167,11 +179,14 @@ def test_meta_text_with_info(
     ):
         assert expected in out
     assert "Encryption information" not in out
+    assert "Encrypted no" in plain(out)
+    assert "Permissions all (not encrypted)" in plain(out)
 
 
 def test_meta_text_without_info(
     pdf_without_info: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """The text output of meta omits the title and author if there are none."""
     exit_code, out, err = run_meta(pdf_without_info, "text", capsys)
 
     assert exit_code == 0, err
@@ -185,6 +200,11 @@ def test_meta_text_without_info(
 def test_meta_text_encrypted(
     encrypted_pdf: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """
+    The text output of meta describes the encryption without a password.
+
+    The number of pages and the fonts are unknown without the password.
+    """
     exit_code, out, err = run_meta(encrypted_pdf, "text", capsys)
 
     assert exit_code == 0, err
@@ -232,6 +252,11 @@ def test_meta_json_permissions(
     permissions: UserAccessPermissions,
     expected: dict[str, bool],
 ) -> None:
+    """
+    The JSON output of meta lists the permissions of an encrypted PDF.
+
+    Encryption revision 2 only defines the first four permissions.
+    """
     # Arrange
     pdf = encrypt(tmp_path, algorithm, permissions)
 
@@ -246,6 +271,7 @@ def test_meta_json_permissions(
 def test_meta_json_permissions_of_libreoffice_pdf(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """Meta reads the permissions of a PDF encrypted by LibreOffice."""
     # Arrange
     # qpdf --show-encryption: all permissions except "modify document assembly"
     pdf = (
@@ -291,6 +317,7 @@ def test_meta_text_permissions(
     permissions: UserAccessPermissions,
     expected: str,
 ) -> None:
+    """The text output of meta summarizes the permissions of encrypted PDFs."""
     # Arrange
     pdf = encrypt(tmp_path, "AES-256", permissions)
 
@@ -301,16 +328,6 @@ def test_meta_text_permissions(
     assert exit_code == 0, err
     assert "Encrypted yes" in plain(out)
     assert f"Permissions {expected} " in plain(out)
-
-
-def test_meta_text_permissions_not_encrypted(
-    pdf_with_info: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    exit_code, out, err = run_meta(pdf_with_info, "text", capsys)
-
-    assert exit_code == 0, err
-    assert "Encrypted no" in plain(out)
-    assert "Permissions all (not encrypted)" in plain(out)
 
 
 def test_meta_counts_image_without_data_as_zero_bytes(

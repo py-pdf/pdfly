@@ -24,6 +24,11 @@ from .conftest import RESOURCES_ROOT, run_cli
 def test_extract_annotations_input8(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """
+    Highlights are exported as JSON with their page index and position.
+
+    Back references and appearance streams are left out.
+    """
     exit_code = run_cli(
         ["extract-annotations", str(RESOURCES_ROOT / "input8.pdf")]
     )
@@ -46,6 +51,7 @@ def test_extract_annotations_input8(
 def test_extract_annotations_links_and_notes(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """The URL of links and the text of notes are exported as JSON."""
     pdf = FPDF()
     pdf.set_font("helvetica")
     pdf.add_page()
@@ -99,6 +105,7 @@ def test_extract_annotations_internal_links(
 def test_extract_annotations_without_annotations(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    """A PDF without annotations is exported as an empty JSON list."""
     pdf = FPDF()
     pdf.set_font("helvetica")
     pdf.add_page()
@@ -114,6 +121,11 @@ def test_extract_annotations_without_annotations(
 
 
 def test_to_python_converts_pypdf_objects() -> None:
+    """
+    All types of pypdf objects can be converted to JSON-compatible values.
+
+    Reference cycles are cut by writing the reference instead of the object.
+    """
     writer = PdfWriter()
     dictionary = DictionaryObject()
     reference = writer._add_object(dictionary)
