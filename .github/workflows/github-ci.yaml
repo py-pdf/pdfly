@@ -121,7 +121,7 @@ jobs:
     - name: Lint with mypy
       run: mypy  # checks the files listed in pyproject.toml
     - name: Spell Check Repo
-      uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
+      uses: crate-ci/typos@d54990fd889907c6ba191fbe393a529b46d8fd92 # v1.54.1
 
   package:
     name: Build & verify package
