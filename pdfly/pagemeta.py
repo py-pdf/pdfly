@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import typer
 from pydantic import BaseModel
 from pypdf import PdfReader
 from rich.console import Console
@@ -31,6 +32,15 @@ class PageMeta(BaseModel):
 
 def main(pdf: Path, page_index: int, output: OutputOptions) -> None:
     reader = PdfReader(pdf)
+    num_pages = len(reader.pages)
+    if not -num_pages <= page_index < num_pages:
+        typer.echo(
+            f"Error: page index {page_index} is out of range. The PDF has"
+            f" {num_pages} page{'' if num_pages == 1 else 's'},"
+            " and indexes start at 0.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
     page = reader.pages[page_index]
     meta = PageMeta(
         mediabox=page.mediabox,
